@@ -3,18 +3,13 @@ from typing import Any, Dict, Optional
 
 import redis
 
-from app.config import settings
 
+class RedisService:
+    def __init__(self, redis_client: redis.Redis):
+        self.redis_client = redis_client
 
-class RedisClient:
-    _redis_pool = redis.ConnectionPool.from_url(
-        settings.REDIS_URL, decode_responses=True
-    )
-    redis_client = redis.Redis(connection_pool=_redis_pool)
-
-    @classmethod
     def add_to_stream(
-        cls, stream_name: str, payload: Dict[str, Any], maxlen: Optional[int] = 100000
+        self, stream_name: str, payload: Dict[str, Any], maxlen: Optional[int] = 100000
     ) -> str:
         """
         Appends an event payload to a Redis Stream.
@@ -28,17 +23,15 @@ class RedisClient:
             else:
                 serialized[key] = str(value)
 
-        message_id = cls.redis_client.xadd(
+        return self.redis_client.xadd(
             name=stream_name, fields=serialized, maxlen=maxlen, approximate=True
         )
-        return message_id
 
-    @classmethod
     def read_single_message(
-        cls, stream_name: str, message_id: str
+        self, stream_name: str, message_id: str
     ) -> Optional[Dict[str, Any]]:
         """Fetches a specific message by its stream ID."""
-        results = cls.redis_client.xrange(
+        results = self.redis_client.xrange(
             name=stream_name, min=message_id, max=message_id, count=1
         )
 
