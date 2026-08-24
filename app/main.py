@@ -5,7 +5,7 @@ from asgiref.wsgi import WsgiToAsgi
 from flask import Flask, jsonify
 
 from app.config import settings
-from app.routes.notifications import notifications_bp
+from app.routes.events import events_bp
 
 
 def create_app():
@@ -16,7 +16,7 @@ def create_app():
     )
     app.redis_client = redis.Redis(connection_pool=redis_pool)
 
-    app.register_blueprint(notifications_bp)
+    app.register_blueprint(events_bp)
 
     @app.get("/health/")
     def health_check():
