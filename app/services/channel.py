@@ -1,11 +1,15 @@
 import uuid
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
 from app.database.models import ChannelConfig
 from app.database.repositories.channel_repository import (
     ChannelConfigRepository,
 )
-from app.schemas.channel import ChannelConfigCreate, ChannelConfigUpdate
+from app.schemas.channel import (
+    ChannelConfigCreate,
+    ChannelConfigResponse,
+    ChannelConfigUpdate,
+)
 
 
 class ChannelConfigService:
@@ -13,37 +17,55 @@ class ChannelConfigService:
         self.repository = repository
 
     def list_channels_by_project(
-        self, project_id: uuid.UUID, is_active: bool = True
-    ) -> List[ChannelConfig]:
-        return self.repository.list_by_project(
+        self, project_id_str: str, is_active: bool = True
+    ) -> List[Dict[str, Any]]:
+        """Fetches records and returns serialized list."""
+        project_id = uuid.UUID(project_id_str)
+        channels = self.repository.list_by_project(
             project_id=project_id, is_active=is_active
         )
+
+        return [
+            ChannelConfigResponse.model_validate(c).model_dump(mode="json")
+            for c in channels
+        ]
 
     def get_channel(self, channel_id: uuid.UUID) -> Optional[ChannelConfig]:
         return self.repository.get_by_id(channel_id=channel_id)
 
-    def create_channel(self, data: ChannelConfigCreate) -> ChannelConfig:
+    def create_channel(self, raw_data: Dict[str, Any]) -> Dict[str, Any]:
+        """Validates payload, creates channel, and returns serialized response."""
+        payload = ChannelConfigCreate.model_validate(raw_data)
+
         channel = ChannelConfig(
-            project_id=data.project_id,
-            team_id=data.team_id,
-            provider=data.provider,
-            name=data.name,
-            webhook_url=data.webhook_url,
-            config=data.config,
-            events=data.events,
-            is_active=data.is_active,
+            project_id=payload.project_id,
+            team_id=payload.team_id,
+            provider=payload.provider,
+            name=payload.name,
+            webhook_url=payload.webhook_url,
+            config=payload.config,
+            events=payload.events,
+            is_active=payload.is_active,
         )
-        return self.repository.create(channel)
+
+        created = self.repository.create(channel)
+
+        return ChannelConfigResponse.model_validate(created).model_dump(mode="json")
 
     def update_channel(
-        self, channel_id: uuid.UUID, data: ChannelConfigUpdate
-    ) -> Optional[ChannelConfig]:
+        self, channel_id: uuid.UUID, raw_data: Dict[str, Any]
+    ) -> Optional[Dict[str, Any]]:
+        """Validates payload, applies updates, and returns serialized response."""
         channel = self.repository.get_by_id(channel_id=channel_id)
         if not channel:
             return None
 
-        update_dict = data.model_dump(exclude_unset=True)
-        return self.repository.update(channel=channel, update_data=update_dict)
+        payload = ChannelConfigUpdate.model_validate(raw_data)
+        update_dict = payload.model_dump(exclude_unset=True)
+        updated = self.repository.update(channel=channel, update_data=update_dict)
+
+        return ChannelConfigResponse.model_validate(updated).model_dump(mode="json")
 
     def delete_channel(self, channel_id: uuid.UUID) -> bool:
+        """Deletes a channel by ID."""
         return self.repository.delete(channel_id=channel_id)
