@@ -2,7 +2,7 @@ from http import HTTPStatus
 
 from flask import Blueprint, current_app, jsonify, request
 
-from app.infrastructure.database.models.event_audit_log import EventStatusEnum
+from app.database.models.event_audit_log import EventStatusEnum
 from app.infrastructure.redis.client import RedisService
 
 events_bp = Blueprint("events", __name__, url_prefix="/api")

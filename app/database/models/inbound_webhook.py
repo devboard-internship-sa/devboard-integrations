@@ -6,7 +6,7 @@ from sqlalchemy import Boolean, DateTime, Enum, String
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.infrastructure.database.connection import Base
+from app.database.connection import Base
 
 
 class WebhookProviderEnum(str, enum.Enum):
