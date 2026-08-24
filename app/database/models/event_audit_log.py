@@ -7,7 +7,7 @@ from sqlalchemy import DateTime, Enum, String, Text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.infrastructure.database.connection import Base
+from app.database.connection import Base
 
 
 class EventSourceEnum(str, enum.Enum):

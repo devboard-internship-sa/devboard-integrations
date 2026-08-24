@@ -6,7 +6,7 @@ from flask import Flask, jsonify
 
 from app.config import settings
 from app.routes.events import events_bp
-
+from app.routes.channels import channels_bp
 
 def create_app():
     app = Flask(__name__)
@@ -17,6 +17,7 @@ def create_app():
     app.redis_client = redis.Redis(connection_pool=redis_pool)
 
     app.register_blueprint(events_bp)
+    app.register_blueprint(channels_bp)
 
     @app.get("/health/")
     def health_check():
