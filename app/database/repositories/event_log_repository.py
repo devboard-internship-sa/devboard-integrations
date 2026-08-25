@@ -1,6 +1,7 @@
 import uuid
 from typing import Any, Dict, Optional
 
+from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
 from app.database.models import EventAuditLog, EventSourceEnum, EventStatusEnum
@@ -32,3 +33,27 @@ class EventAuditLogRepository:
         self.db.commit()
         self.db.refresh(event_log)
         return event_log
+
+    def get_by_id(self, log_id: uuid.UUID) -> EventAuditLog | None:
+        result = (
+            self.db.execute(select(EventAuditLog).where(EventAuditLog.id == log_id))
+            .scalars()
+            .first()
+        )
+        return result
+
+    def list_filtered_logs(
+        self, project_id: Optional[uuid.UUID] = None, event_type: Optional[str] = None
+    ):
+        """Lists event logs filtered by project and/or event_type"""
+        queryset = select(EventAuditLog).order_by(desc(EventAuditLog.created_at))
+
+        if project_id is not None:
+            queryset = queryset.where(EventAuditLog.project_id == project_id)
+
+        if event_type is not None:
+            queryset = queryset.where(EventAuditLog.event_type == event_type)
+
+        results = self.db.execute(queryset)
+
+        return list(results.scalars().all())
