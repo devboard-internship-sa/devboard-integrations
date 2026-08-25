@@ -5,7 +5,7 @@ from app.database.models import EventStatusEnum
 from app.database.repositories.event_log_repository import (
     EventAuditLogRepository,
 )
-from app.infrastructure.redis.client import RedisService
+from app.infrastructure.redis_client import RedisService
 from app.schemas.event import (
     EventIngestRequest,
     EventIngestResponse,
