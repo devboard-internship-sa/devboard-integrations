@@ -11,6 +11,8 @@ class Settings(BaseSettings):
 
     # --- STREAM NAME ---
     STREAM_EVENTS_CORE: str = "stream:events:core"
+    GROUP_NAME: str = "integrations-group"
+    CONSUMER_NAME: str = "worker-1"
 
     model_config = SettingsConfigDict(
         env_file=".env",
