@@ -1,4 +1,5 @@
 import enum
+import time
 from typing import Any, Dict, Optional
 
 import httpx
@@ -69,12 +70,31 @@ class NotificationDispatcher:
 
         return self._send_http(webhook_url=channel.webhook_url, payload=payload)
 
-    def _send_http(self, webhook_url: str, payload: Dict[str, str]) -> bool:
-        try:
-            with httpx.Client(timeout=5.0) as client:
-                response = client.post(webhook_url, json=payload)
-                response.raise_for_status()
-                return True
-        except httpx.HTTPError as err:
-            logger.error(f"Webhook delivery failed to {webhook_url}: {err}")
-            return False
+    def _send_http(
+        self,
+        webhook_url: str,
+        payload: Dict[str, str],
+        max_retries: Optional[int] = 3,
+        base_delay: Optional[float] = 1.0,
+    ) -> bool:
+        """Delivers payload to webhook with exponential backoff retry logic."""
+        for attempt in range(1, max_retries + 1):
+            try:
+                with httpx.Client(timeout=5.0) as client:
+                    response = client.post(webhook_url, json=payload)
+                    response.raise_for_status()
+                    return True
+
+            except httpx.HTTPError as err:
+                logger.warning(
+                    f"Webhook attempt {attempt}/{max_retries} failed for {webhook_url}: {err}"
+                )
+
+                if attempt < max_retries:
+                    delay = base_delay * (2 ** (attempt - 1))  # 1.0s, 2.0s, 4.0s
+                    time.sleep(delay)
+
+        logger.error(
+            f"Webhook delivery failed permanently to {webhook_url} after {max_retries} attempts."
+        )
+        return False
