@@ -6,7 +6,7 @@ from pydantic import ValidationError
 
 from app.database.connection import get_db_session
 from app.database.repositories.channel_repository import ChannelConfigRepository
-from app.services.channel import ChannelConfigService
+from app.services.channel_service import ChannelConfigService
 
 channels_bp = Blueprint("channels", __name__, url_prefix="/api/channels")
 

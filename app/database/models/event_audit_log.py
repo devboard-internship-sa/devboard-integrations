@@ -38,9 +38,6 @@ class EventAuditLog(Base):
     project_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         UUID(as_uuid=True), nullable=True, index=True
     )
-    team_id: Mapped[Optional[uuid.UUID]] = mapped_column(
-        UUID(as_uuid=True), nullable=True, index=True
-    )
 
     source: Mapped[EventSourceEnum] = mapped_column(
         Enum(EventSourceEnum),
