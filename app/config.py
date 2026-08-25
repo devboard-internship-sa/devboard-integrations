@@ -5,9 +5,12 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     INTERNAL_SERVICE_SECRET: SecretStr = Field(..., min_length=32)
 
-    DATABASE_URL: str 
+    DATABASE_URL: str
     REDIS_URL: str
     SQL_ECHO: bool = Field(default=False)
+
+    # --- STREAM NAME ---
+    STREAM_EVENTS_CORE: str = "stream:events:core"
 
     model_config = SettingsConfigDict(
         env_file=".env",
