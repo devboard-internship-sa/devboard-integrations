@@ -3,10 +3,10 @@ from http import HTTPStatus
 from flask import Blueprint, current_app, jsonify, request
 from pydantic import ValidationError
 
-from app.config import settings
+from app.config.settings import settings
 from app.database.connection import get_db_session
 from app.database.repositories.event_log_repository import EventAuditLogRepository
-from app.infrastructure.redis.client import RedisService
+from app.infrastructure.redis_client import RedisService
 from app.services.event_service import EventAuditLogService
 
 events_bp = Blueprint("events", __name__, url_prefix="/api")

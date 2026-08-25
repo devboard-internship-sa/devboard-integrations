@@ -4,7 +4,7 @@ import redis
 from asgiref.wsgi import WsgiToAsgi
 from flask import Flask, jsonify
 
-from app.config import settings
+from app.config.settings import settings
 from app.routes.events import events_bp
 from app.routes.channels import channels_bp
 from app.routes.logs import logs_bp
