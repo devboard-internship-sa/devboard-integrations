@@ -1,7 +1,7 @@
 import uuid
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.database.models import ChannelConfig
@@ -48,18 +48,27 @@ class ChannelConfigRepository:
         return True
 
     def list_by_project(
-        self, project_id: uuid.UUID | str, is_active: bool = True
+        self,
+        project_id: uuid.UUID | str,
+        is_active: bool = True,
+        event_type: Optional[str] = None,
     ) -> List[ChannelConfig]:
-        """Lists channels configured for a project."""
-        channels = (
-            self.db.execute(
-                select(ChannelConfig).where(
-                    ChannelConfig.project_id == project_id,
-                    ChannelConfig.is_active.is_(is_active),
+        """
+        Lists channels configured for a project. If event_type is provided, matches
+        channels subscribed to that event or channels with no filter.
+        """
+        queryset = select(ChannelConfig).where(
+            ChannelConfig.project_id == project_id,
+            ChannelConfig.is_active.is_(is_active),
+        )
+
+        if event_type:
+            queryset = queryset.where(
+                or_(
+                    ChannelConfig.events == [],
+                    ChannelConfig.events.contains([event_type]),
                 )
             )
-            .scalars()
-            .all()
-        )
+        channels = self.db.execute(queryset).scalars().all()
 
         return list(channels)

@@ -42,7 +42,7 @@ class RedisService:
                 return False
             raise e
 
-    def xack(self, stream_name: str, group_name: str, message_id: str) -> int:
+    def ack(self, stream_name: str, group_name: str, message_id: str) -> int:
         """Acknowledges successful processing of an event."""
         return self.redis_client.xack(stream_name, group_name, message_id)
 
@@ -76,6 +76,6 @@ class RedisService:
                     except (json.JSONDecodeError, TypeError):
                         parsed_fields[k] = v
 
-                results.append({"id": msg_id, "data": parsed_fields})
+                results.append((msg_id, parsed_fields))
 
         return results

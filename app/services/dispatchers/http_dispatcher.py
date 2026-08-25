@@ -45,12 +45,17 @@ class NotificationDispatcher:
             elif channel.provider == ProviderEnum.SLACK:
                 user_platform_id = event_data.get("assigned_to_slack_id")
 
+                channel_bot_token = (
+                    channel.config.get("bot_token") if channel.config else None
+                )
+
                 if (
                     not user_platform_id
-                    and self.slack_client
+                    and channel_bot_token
                     and event_data.get("assigned_to_email")
                 ):
-                    user_platform_id = self.slack_client.lookup_user_by_email(
+                    slack_client = SlackClient(bot_token=channel_bot_token)
+                    user_platform_id = slack_client.lookup_user_by_email(
                         event_data["assigned_to_email"]
                     )
 
