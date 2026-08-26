@@ -5,6 +5,7 @@ from asgiref.wsgi import WsgiToAsgi
 from flask import Flask, jsonify
 from sqlalchemy import text
 
+from app.config.internal import verify_internal_service_key
 from app.config.logging import logger
 from app.config.settings import settings
 from app.database.connection import db_session
@@ -35,6 +36,10 @@ def create_app():
         Health check verifying database and Redis connectivity.
         Returns 200 if both are reachable, 503 if either backend fails.
         """
+        auth_error = verify_internal_service_key()
+        if auth_error:
+            return auth_error
+
         services_status = {
             "database": "unknown",
             "redis": "unknown",

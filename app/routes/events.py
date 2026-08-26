@@ -5,6 +5,7 @@ from flask import Blueprint, current_app, jsonify, request
 from pydantic import ValidationError
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.config.internal import verify_internal_service_key
 from app.config.logging import logger
 from app.config.settings import settings
 from app.database.connection import get_db_session
@@ -13,6 +14,7 @@ from app.infrastructure.redis_client import RedisService
 from app.services.event_service import EventAuditLogService
 
 events_bp = Blueprint("events", __name__, url_prefix="/api")
+events_bp.before_request(verify_internal_service_key)
 
 
 def get_service() -> EventAuditLogService:

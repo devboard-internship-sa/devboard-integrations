@@ -96,3 +96,7 @@ Start the background worker to consume events from Redis Streams and dispatch no
 ```bash
 py -m app.workers.integrations_worker
 ```
+
+```bash
+py -m app.workers.notifications_worker
+```

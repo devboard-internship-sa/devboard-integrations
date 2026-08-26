@@ -3,11 +3,13 @@ from http import HTTPStatus
 
 from flask import Blueprint, jsonify, request
 
+from app.config.internal import verify_internal_service_key
 from app.database.connection import get_db_session
 from app.database.repositories.event_log_repository import EventAuditLogRepository
 from app.services.event_service import EventAuditLogService
 
 logs_bp = Blueprint("logs", __name__, url_prefix="/api/logs")
+logs_bp.before_request(verify_internal_service_key)
 
 
 def get_service() -> EventAuditLogService:
