@@ -86,30 +86,12 @@ class EventWorker:
     ):
         """Processes a single stream entry, queries DB, and dispatches."""
         try:
-            # Parse event data
-            raw_event_id = raw_data.get("id")
-            event_id = None
-            if raw_event_id:
-                try:
-                    if isinstance(raw_event_id, uuid.UUID):
-                        event_id = raw_event_id
-                    else:
-                        event_id = uuid.UUID(str(raw_event_id).strip())
-                except (ValueError, TypeError):
-                    pass
-
-            event_type = raw_data.get("event_type")
-            raw_project_id = raw_data.get("project_id")
-            payload = raw_data.get("payload") or {}
-
-            if isinstance(payload, str):
-                try:
-                    payload = json.loads(payload)
-                except Exception:
-                    payload = {}
+            event_id, project_id, event_type, payload = self._extract_and_validate(
+                raw_data
+            )
 
             # Validate missign mandatory fields
-            if not event_type or not raw_project_id:
+            if not event_type or not project_id:
                 logger.warning(
                     f"Skipping malformed message (ID: {message_id}): missing event_type or project_id"
                 )
@@ -123,31 +105,24 @@ class EventWorker:
                 self.redis_service.ack(stream_name, group_name, message_id)
                 return
 
-            # Validate project_id UUID format
-            try:
-                if isinstance(raw_project_id, uuid.UUID):
-                    project_id = raw_project_id
-                else:
-                    project_id = uuid.UUID(raw_project_id)
-            except (ValueError, TypeError) as err:
-                logger.warning(
-                    f"Invalid UUID for project_id '{raw_project_id}' in message {message_id}: {err}"
-                )
-                if event_id:
-                    self._update_log_status(
-                        event_id,
-                        EventStatusEnum.FAILED,
-                        f"Invalid project_id UUID: {err}",
-                    )
-                self.redis_service.ack(stream_name, group_name, message_id)
-                return
-
-            # Dispatch to channels & update status
             db = db_session()
             try:
-                channel_repo = ChannelConfigRepository(db=db)
+                # Verify if a message was dispatched and not ack, so the worker doesn't duplicate the work
                 log_repo = EventAuditLogRepository(db=db)
+                if event_id:
+                    existing_log = log_repo.get_by_id(event_id)
+                    if existing_log and existing_log.status in (
+                        EventStatusEnum.DISPATCHED,
+                        EventStatusEnum.PROCESSED,
+                    ):
+                        logger.info(
+                            f"Event {event_id} is already in state '{existing_log.status.value}'. ACKing duplicate."
+                        )
+                        self.redis_service.ack(stream_name, group_name, message_id)
+                        return
 
+                # Dispatch to channels & update status
+                channel_repo = ChannelConfigRepository(db=db)
                 target_channels = channel_repo.list_by_project(
                     project_id=project_id,
                     is_active=True,
@@ -228,6 +203,36 @@ class EventWorker:
             )
         finally:
             db_session.remove()
+
+    @staticmethod
+    def _parse_uuid(val: Any) -> uuid.UUID | None:
+        """Safely parses a value into a UUID, returning None on failure."""
+        if not val:
+            return None
+        try:
+            if isinstance(val, uuid.UUID):
+                return val
+            else:
+                return uuid.UUID(str(val).strip())
+        except (ValueError, TypeError, AttributeError):
+            return None
+
+    def _extract_and_validate(
+        self, raw_data: Dict[str, Any]
+    ) -> tuple[uuid.UUID | None, uuid.UUID | None, str | None, dict]:
+        """Extracts and validates event data, returning (event_id, project_id, event_type, payload)."""
+        event_id = self._parse_uuid(raw_data.get("id"))
+        project_id = self._parse_uuid(raw_data.get("project_id"))
+        event_type = raw_data.get("event_type")
+
+        payload = raw_data.get("payload") or {}
+        if isinstance(payload, str):
+            try:
+                payload = json.loads(payload)
+            except Exception:
+                payload = {}
+
+        return event_id, project_id, event_type, payload
 
     def stop(self):
         """Signal the worker loop to stop."""
