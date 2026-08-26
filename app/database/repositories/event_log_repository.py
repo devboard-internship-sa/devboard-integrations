@@ -57,3 +57,22 @@ class EventAuditLogRepository:
         results = self.db.execute(queryset)
 
         return list(results.scalars().all())
+
+    def update_status(
+        self,
+        log_id: uuid.UUID,
+        status: EventStatusEnum,
+        error_message: Optional[str] = None,
+    ) -> Optional[EventAuditLog]:
+        """Updates the status and optional error message of an audit log entry."""
+        log = self.get_by_id(log_id=log_id)
+        if not log:
+            return None
+
+        log.status = status
+        if error_message and hasattr(log, "error_message"):
+            log.error_message = error_message
+
+        self.db.commit()
+        self.db.refresh(log)
+        return log

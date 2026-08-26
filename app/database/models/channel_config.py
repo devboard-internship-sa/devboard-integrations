@@ -13,7 +13,6 @@ from app.database.connection import Base
 class ProviderEnum(str, enum.Enum):
     SLACK = "slack"
     DISCORD = "discord"
-    EMAIL = "email"
 
 
 class ChannelConfig(Base):
