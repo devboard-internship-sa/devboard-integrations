@@ -17,10 +17,9 @@ class ChannelConfigService:
         self.repository = repository
 
     def list_channels_by_project(
-        self, project_id_str: str, is_active: bool = True
+        self, project_id: str, is_active: bool = True
     ) -> List[Dict[str, Any]]:
         """Fetches records and returns serialized list."""
-        project_id = uuid.UUID(project_id_str)
         channels = self.repository.list_by_project(
             project_id=project_id, is_active=is_active
         )
@@ -53,11 +52,11 @@ class ChannelConfigService:
         return ChannelConfigResponse.model_validate(created).model_dump(mode="json")
 
     def update_channel(
-        self, channel_id: uuid.UUID, raw_data: Dict[str, Any]
+        self, channel_id: uuid.UUID, project_id: uuid.UUID, raw_data: Dict[str, Any]
     ) -> Optional[Dict[str, Any]]:
-        """Validates payload, applies updates, and returns serialized response."""
+        """Validates ownership, applies updates, and returns serialized response."""
         channel = self.repository.get_by_id(channel_id=channel_id)
-        if not channel:
+        if not channel or channel.project_id != project_id:
             return None
 
         payload = ChannelConfigUpdate.model_validate(raw_data)
@@ -66,6 +65,14 @@ class ChannelConfigService:
 
         return ChannelConfigResponse.model_validate(updated).model_dump(mode="json")
 
-    def delete_channel(self, channel_id: uuid.UUID) -> bool:
-        """Deletes a channel by ID."""
+    def delete_channel(
+        self,
+        channel_id: uuid.UUID,
+        project_id: uuid.UUID,
+    ) -> bool:
+        """Verifies ownership before deleting a channel."""
+        channel = self.repository.get_by_id(channel_id=channel_id)
+        if not channel or channel.project_id != project_id:
+            return False
+
         return self.repository.delete(channel_id=channel_id)

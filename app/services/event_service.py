@@ -1,6 +1,7 @@
 import uuid
 from typing import Any, Dict, List, Optional
 
+from app.config.logging import logger
 from app.database.models import EventStatusEnum
 from app.database.repositories.event_log_repository import (
     EventAuditLogRepository,
@@ -50,9 +51,22 @@ class EventAuditLogService:
             payload=data.payload,
         ).model_dump(mode="json")
 
-        stream_id = self.redis_service.add_to_stream(
-            stream_name=stream_name, payload=stream_payload
-        )
+        try:
+            stream_id = self.redis_service.add_to_stream(
+                stream_name=stream_name, payload=stream_payload
+            )
+        except Exception as err:
+            logger.warning(
+                f"Failed to publish event {event_log.id} to stream '{stream_name}'. "
+                f"Marking audit log as FAILED: {err}"
+            )
+
+            self.update_log_status(
+                log_id=event_log.id,
+                status=EventStatusEnum.FAILED,
+                error_message=f"Redis publishing error: {str(err)}",
+            )
+            raise err
 
         return EventIngestResponse(
             status=EventStatusEnum.QUEUED.value,
@@ -86,3 +100,14 @@ class EventAuditLogService:
         return [
             LogsResponse.model_validate(log).model_dump(mode="json") for log in logs
         ]
+
+    def update_log_status(
+        self,
+        log_id: uuid.UUID,
+        status: EventStatusEnum,
+        error_message: Optional[str] = None,
+    ) -> None:
+        """Updates log status and error message"""
+        self.repository.update_status(
+            log_id=log_id, status=status, error_message=error_message
+        )

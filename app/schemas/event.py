@@ -2,20 +2,20 @@ import uuid
 from datetime import datetime
 from typing import Any, Dict, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
+from app.database.event_type_enum import EventTypeEnum
 from app.database.models import EventSourceEnum, EventStatusEnum
 
 
 class EventIngestRequest(BaseModel):
-    event_type: str = Field(..., min_length=6, max_length=100)
+    event_type: EventTypeEnum = Field(..., min_length=6, max_length=100)
     project_id: uuid.UUID
     user_id: Optional[uuid.UUID] = None
     source: EventSourceEnum = Field(default=EventSourceEnum.CORE)
     payload: Dict[str, Any] = Field(default_factory=dict)
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class EventIngestResponse(BaseModel):
@@ -23,21 +23,18 @@ class EventIngestResponse(BaseModel):
     stream_id: str
     id: uuid.UUID
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class StreamEventPayload(BaseModel):
     id: uuid.UUID
-    event_type: str
+    event_type: EventTypeEnum
     project_id: uuid.UUID
     actor_id: Optional[uuid.UUID] = None
     source: EventSourceEnum = EventSourceEnum.CORE
     payload: Dict[str, Any] = Field(default_factory=dict)
 
-    class Config:
-        from_attributes = True
-        populate_by_name = True
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
 
 class LogsResponse(StreamEventPayload):

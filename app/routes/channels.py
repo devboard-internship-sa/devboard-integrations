@@ -17,19 +17,24 @@ def get_service() -> ChannelConfigService:
     return ChannelConfigService(repository=repo)
 
 
-@channels_bp.get("/")
-def list_channels():
-    """Lists all active notification channels for a project."""
+def _get_project_id_from_request() -> uuid.UUID:
+    """Helper to extract and validate project_id from query parameters."""
     project_id = request.args.get("project_id")
     if not project_id:
         return (
             jsonify({"error": "Query param 'project_id' is required"}),
             HTTPStatus.BAD_REQUEST,
         )
+    return uuid.UUID(project_id)
 
+
+@channels_bp.get("/")
+def list_channels():
+    """Lists all active notification channels for a project."""
     try:
+        project_id = _get_project_id_from_request()
         service = get_service()
-        response_data = service.list_channels_by_project(project_id_str=project_id)
+        response_data = service.list_channels_by_project(project_id=project_id)
         return jsonify(response_data), HTTPStatus.OK
     except ValueError:
         return (
@@ -58,7 +63,12 @@ def create_channel():
 
 @channels_bp.put("/<uuid:channel_id>/")
 def update_channel(channel_id: uuid.UUID):
-    """Updates channel webhook URLs, active events, or toggles active status."""
+    """Updates channel configuration with tenant ownership verification."""
+    try:
+        project_id = _get_project_id_from_request()
+    except (ValueError, TypeError) as err:
+        return jsonify({"error": str(err)}), HTTPStatus.BAD_REQUEST
+
     body = request.get_json(silent=True)
     if body is None:
         return (
@@ -68,7 +78,9 @@ def update_channel(channel_id: uuid.UUID):
 
     try:
         service = get_service()
-        response_data = service.update_channel(channel_id=channel_id, raw_data=body)
+        response_data = service.update_channel(
+            channel_id=channel_id, project_id=project_id, raw_data=body
+        )
         if response_data is None:
             return jsonify({"error": "Channel not found"}), HTTPStatus.NOT_FOUND
 
@@ -79,9 +91,17 @@ def update_channel(channel_id: uuid.UUID):
 
 @channels_bp.delete("/<uuid:channel_id>/")
 def delete_channel(channel_id: uuid.UUID):
-    """Removes a channel configuration."""
+    """Removes a channel configuration with tenant ownership verification."""
+    try:
+        project_id = _get_project_id_from_request()
+    except (ValueError, TypeError) as err:
+        return jsonify({"error": str(err)}), HTTPStatus.BAD_REQUEST
+
     service = get_service()
-    deleted = service.delete_channel(channel_id=channel_id)
+    deleted = service.delete_channel(
+        channel_id=channel_id,
+        project_id=project_id,
+    )
     if not deleted:
         return jsonify({"error": "Channel not found"}), HTTPStatus.NOT_FOUND
 

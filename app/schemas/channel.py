@@ -2,9 +2,11 @@ import uuid
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.database.event_type_enum import EventTypeEnum
 from app.database.models import ProviderEnum
+from app.utils.validate_trusted_webhook_url import validate_trusted_webhook_url
 
 
 class ChannelConfigBase(BaseModel):
@@ -12,8 +14,13 @@ class ChannelConfigBase(BaseModel):
     provider: ProviderEnum = Field(default=ProviderEnum.DISCORD)
     webhook_url: Optional[str] = Field(default=None)
     config: Dict[str, Any] = Field(default_factory=dict)
-    events: List[str] = Field(default_factory=list)
+    events: List[EventTypeEnum] = Field(default_factory=list)
     is_active: bool = Field(default=True)
+
+    @field_validator("webhook_url", mode="before")
+    @classmethod
+    def check_webhook_url(cls, v: Optional[str]) -> Optional[str]:
+        return validate_trusted_webhook_url(v)
 
 
 class ChannelConfigCreate(ChannelConfigBase):
@@ -22,12 +29,17 @@ class ChannelConfigCreate(ChannelConfigBase):
 
 
 class ChannelConfigUpdate(BaseModel):
-    name: Optional[str] = Field(default=None, min_length=1, max_length=255)
+    name: Optional[str] = Field(default=None, min_length=6, max_length=255)
     provider: Optional[ProviderEnum] = None
     webhook_url: Optional[str] = None
     config: Optional[Dict[str, Any]] = None
-    events: Optional[List[str]] = None
+    events: Optional[List[EventTypeEnum]] = None
     is_active: Optional[bool] = None
+
+    @field_validator("webhook_url", mode="before")
+    @classmethod
+    def check_webhook_url(cls, v: Optional[str]) -> Optional[str]:
+        return validate_trusted_webhook_url(v)
 
 
 class ChannelConfigResponse(ChannelConfigBase):
@@ -37,5 +49,12 @@ class ChannelConfigResponse(ChannelConfigBase):
     created_at: datetime
     updated_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
+
+    @field_validator("config", mode="before")
+    @classmethod
+    def mask_config_values(cls, v: Any) -> Dict[str, Any]:
+        """Replaces values with a boolean flag indicating presence."""
+        if isinstance(v, dict):
+            return {k: bool(val) for k, val in v.items()}
+        return {}

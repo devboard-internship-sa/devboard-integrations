@@ -31,7 +31,7 @@ class ChannelConfigRepository:
     ) -> ChannelConfig:
         """Applies field updates to an existing channel instance."""
         for field, value in update_data.items():
-            if hasattr(channel, field) and value is not None:
+            if hasattr(channel, field):
                 setattr(channel, field, value)
 
         self.db.commit()
