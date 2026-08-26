@@ -11,7 +11,8 @@ class Settings(BaseSettings):
 
     # --- STREAM NAME ---
     STREAM_EVENTS_CORE: str = "stream:events:core"
-    GROUP_NAME: str = "integrations-group"
+    INTEGRATIONS_GROUP_NAME: str = "integrations-group"
+    NOTIFICATIONS_GROUP_NAME: str = "notifications-group"
     CONSUMER_NAME: str = "worker-1"
 
     model_config = SettingsConfigDict(
