@@ -4,11 +4,13 @@ from http import HTTPStatus
 from flask import Blueprint, jsonify, request
 from pydantic import ValidationError
 
+from app.config.internal import verify_internal_service_key
 from app.database.connection import get_db_session
 from app.database.repositories.channel_repository import ChannelConfigRepository
 from app.services.channel_service import ChannelConfigService
 
 channels_bp = Blueprint("channels", __name__, url_prefix="/api/channels")
+channels_bp.before_request(verify_internal_service_key)
 
 
 def get_service() -> ChannelConfigService:
