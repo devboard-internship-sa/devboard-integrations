@@ -1,5 +1,4 @@
 import enum
-import time
 from typing import Any, Dict, Optional
 
 import httpx
@@ -9,6 +8,7 @@ from app.database.models import ProviderEnum
 from app.database.models.channel_config import ChannelConfig
 from app.infrastructure.slack_client import SlackClient
 from app.services.formatters.message_formatter import MessageFormatter
+from app.utils.sanitize_webhook_url import sanitize_webhook_url
 
 
 class EventTypeEnum(str, enum.Enum):
@@ -18,9 +18,6 @@ class EventTypeEnum(str, enum.Enum):
 
 
 class NotificationDispatcher:
-    def __init__(self, slack_client: Optional[SlackClient] = None):
-        self.slack_client = slack_client
-
     def dispatch(
         self,
         channel: ChannelConfig,
@@ -76,30 +73,29 @@ class NotificationDispatcher:
         return self._send_http(webhook_url=channel.webhook_url, payload=payload)
 
     def _send_http(
-        self,
-        webhook_url: str,
-        payload: Dict[str, str],
-        max_retries: Optional[int] = 3,
-        base_delay: Optional[float] = 1.0,
+        self, webhook_url: str, payload: Dict[str, str], max_retries: Optional[int] = 3
     ) -> bool:
-        """Delivers payload to webhook with exponential backoff retry logic."""
-        for attempt in range(1, max_retries + 1):
-            try:
-                with httpx.Client(timeout=5.0) as client:
+        """
+        Delivers payload to webhook without blocking time.sleep() calls to prevent
+        stalling the worker consumer loop during network drops or provider outages.
+        """
+        safe_url = sanitize_webhook_url(webhook_url)
+
+        with httpx.Client(timeout=5.0) as client:
+            for attempt in range(1, max_retries + 1):
+                try:
+                    logger.info(
+                        f"Posting webhook to {safe_url} (attempt {attempt}/{max_retries})"
+                    )
                     response = client.post(webhook_url, json=payload)
                     response.raise_for_status()
                     return True
-
-            except httpx.HTTPError as err:
-                logger.warning(
-                    f"Webhook attempt {attempt}/{max_retries} failed for {webhook_url}: {err}"
-                )
-
-                if attempt < max_retries:
-                    delay = base_delay * (2 ** (attempt - 1))  # 1.0s, 2.0s, 4.0s
-                    time.sleep(delay)
+                except httpx.HTTPError as err:
+                    logger.warning(
+                        f"Webhook delivery attempt {attempt}/{max_retries} failed for {safe_url}: {err}"
+                    )
 
         logger.error(
-            f"Webhook delivery failed permanently to {webhook_url} after {max_retries} attempts."
+            f"Webhook delivery failed permanently to {safe_url} after {max_retries} attempts."
         )
         return False

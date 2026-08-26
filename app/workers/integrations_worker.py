@@ -1,6 +1,6 @@
 import json
 import time
-from typing import Any, Dict, Optional
+from typing import Any, Dict
 
 from app.config.logging import logger
 from app.config.settings import settings
@@ -114,3 +114,22 @@ class EventWorker:
     def stop(self):
         """Signal the worker loop to stop."""
         self.is_running = False
+
+
+if __name__ == "__main__":
+    import redis
+
+    redis_pool = redis.ConnectionPool.from_url(
+        settings.REDIS_URL, decode_responses=True
+    )
+    redis_client = redis.Redis(connection_pool=redis_pool)
+    redis_service = RedisService(redis_client=redis_client)
+
+    worker = EventWorker(redis_service=redis_service)
+
+    logger.info("Starting Integrations Worker CLI...")
+    try:
+        worker.run()
+    except KeyboardInterrupt:
+        worker.stop()
+        print("\nIntegrations worker stopped.")

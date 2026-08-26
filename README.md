@@ -94,5 +94,5 @@ Health check endpoint: `http://127.0.0.1:8002/health/`
 Start the background worker to consume events from Redis Streams and dispatch notifications:
 
 ```bash
--
+py -m app.workers.integrations_worker
 ```

@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Any, Dict, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.database.models import EventSourceEnum, EventStatusEnum
 
@@ -14,8 +14,7 @@ class EventIngestRequest(BaseModel):
     source: EventSourceEnum = Field(default=EventSourceEnum.CORE)
     payload: Dict[str, Any] = Field(default_factory=dict)
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class EventIngestResponse(BaseModel):
@@ -23,8 +22,7 @@ class EventIngestResponse(BaseModel):
     stream_id: str
     id: uuid.UUID
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class StreamEventPayload(BaseModel):
@@ -35,9 +33,7 @@ class StreamEventPayload(BaseModel):
     source: EventSourceEnum = EventSourceEnum.CORE
     payload: Dict[str, Any] = Field(default_factory=dict)
 
-    class Config:
-        from_attributes = True
-        populate_by_name = True
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
 
 class LogsResponse(StreamEventPayload):

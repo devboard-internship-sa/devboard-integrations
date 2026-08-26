@@ -53,7 +53,7 @@ class RedisService:
         consumer_name: str,
         count: int = 10,
         block_ms: int = 2000,
-    ) -> List[Dict[str, Any]]:
+    ) -> List[tuple[str, Dict[str, Any]]]:
         """Reads new unconsumed messages ('>') assigned to this worker."""
         raw_entries = self.redis_client.xreadgroup(
             groupname=group_name,

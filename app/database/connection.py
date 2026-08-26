@@ -15,15 +15,12 @@ class Base(DeclarativeBase):
     pass
 
 
-Base.query = db_session.query_property()
-
-
 def get_db():
     db = db_session()
     try:
         yield db
     finally:
-        db.close()
+        db_session.remove()
 
 
 def get_db_session():

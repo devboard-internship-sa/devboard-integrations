@@ -1,4 +1,3 @@
-import threading
 from http import HTTPStatus
 
 import redis
@@ -6,11 +5,10 @@ from asgiref.wsgi import WsgiToAsgi
 from flask import Flask, jsonify
 
 from app.config.settings import settings
-from app.infrastructure.redis_client import RedisService
+from app.database.connection import db_session
 from app.routes.channels import channels_bp
 from app.routes.events import events_bp
 from app.routes.logs import logs_bp
-from app.worker import EventWorker
 
 
 def create_app():
@@ -25,14 +23,9 @@ def create_app():
     app.register_blueprint(channels_bp)
     app.register_blueprint(logs_bp)
 
-    # --- Background stream worker ---
-    redis_service = RedisService(redis_client=app.redis_client)
-    worker = EventWorker(redis_service=redis_service)
-
-    worker_thread = threading.Thread(
-        target=worker.run, daemon=True, name="EventWorkerThread"
-    )
-    worker_thread.start()
+    @app.teardown_appcontext
+    def shutdown_session(exception=None):
+        db_session.remove()
 
     @app.get("/health/")
     def health_check():
