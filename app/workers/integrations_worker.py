@@ -2,6 +2,8 @@ import json
 import time
 from typing import Any, Dict
 
+from redis import RedisError
+
 from app.config.logging import logger
 from app.config.settings import settings
 from app.database.connection import db_session
@@ -31,11 +33,31 @@ class EventWorker:
             self.redis_service.create_group(
                 stream_name=STREAM_NAME, group_name=GROUP_NAME
             )
-        except Exception:
-            pass
+        except RedisError as err:
+            logger.warning(
+                f"Error initializing consumer group '{GROUP_NAME}' on stream"
+                f" '{STREAM_NAME}': {err}",
+                exc_info=True,
+            )
+            self.is_running = False
+            raise
 
         while self.is_running:
             try:
+                # Recover stale messages from crashed workers (idle > 60s)
+                stale_messages = self.redis_service.autoclaim(
+                    stream_name=STREAM_NAME,
+                    group_name=GROUP_NAME,
+                    consumer_name=CONSUMER_NAME,
+                    min_idle_ms=60000,
+                    count=10,
+                )
+
+                for message_id, raw_data in stale_messages:
+                    logger.info(f"Processing reclaimed stale message {message_id}")
+                    self._process_message(STREAM_NAME, GROUP_NAME, message_id, raw_data)
+
+                # Read new unconsumed messages from the stream
                 messages = self.redis_service.read_group(
                     stream_name=STREAM_NAME,
                     group_name=GROUP_NAME,

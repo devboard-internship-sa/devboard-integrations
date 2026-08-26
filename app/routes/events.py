@@ -1,8 +1,11 @@
 from http import HTTPStatus
 
+import redis
 from flask import Blueprint, current_app, jsonify, request
 from pydantic import ValidationError
+from sqlalchemy.exc import SQLAlchemyError
 
+from app.config.logging import logger
 from app.config.settings import settings
 from app.database.connection import get_db_session
 from app.database.repositories.event_log_repository import EventAuditLogRepository
@@ -42,3 +45,25 @@ def publish_event():
         )
     except ValidationError as err:
         return jsonify({"errors": err.errors()}), HTTPStatus.UNPROCESSABLE_ENTITY
+
+    except (redis.exceptions.RedisError, SQLAlchemyError) as infra_err:
+        logger.error(
+            f"Infrastructure failure during event ingest: {infra_err}",
+            exc_info=True,
+        )
+        return (
+            jsonify(
+                {
+                    "error": "Service temporarily unavailable",
+                    "message": "Failed to persist or queue event due to an infrastructure outage.",
+                }
+            ),
+            HTTPStatus.SERVICE_UNAVAILABLE,
+        )
+
+    except Exception as err:
+        logger.error(f"Unexpected error during event ingest: {err}", exc_info=True)
+        return (
+            jsonify({"error": "Internal server error"}),
+            HTTPStatus.INTERNAL_SERVER_ERROR,
+        )

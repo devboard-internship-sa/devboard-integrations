@@ -1,20 +1,14 @@
-import enum
 from typing import Any, Dict, Optional
 
 import httpx
 
 from app.config.logging import logger
+from app.database.event_type_enum import EventTypeEnum
 from app.database.models import ProviderEnum
 from app.database.models.channel_config import ChannelConfig
 from app.infrastructure.slack_client import SlackClient
 from app.services.formatters.message_formatter import MessageFormatter
 from app.utils.sanitize_webhook_url import sanitize_webhook_url
-
-
-class EventTypeEnum(str, enum.Enum):
-    SPRINT_STARTED = "sprint.started"
-    SPRINT_COMPLETED = "sprint.completed"
-    TICKET_ASSIGNED = "ticket.assigned"
 
 
 class NotificationDispatcher:

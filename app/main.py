@@ -3,7 +3,9 @@ from http import HTTPStatus
 import redis
 from asgiref.wsgi import WsgiToAsgi
 from flask import Flask, jsonify
+from sqlalchemy import text
 
+from app.config.logging import logger
 from app.config.settings import settings
 from app.database.connection import db_session
 from app.routes.channels import channels_bp
@@ -27,9 +29,44 @@ def create_app():
     def shutdown_session(exception=None):
         db_session.remove()
 
-    @app.get("/health/")
+    @app.get("/api/health/")
     def health_check():
-        return jsonify({"status": "ok"}), HTTPStatus.OK
+        """
+        Health check verifying database and Redis connectivity.
+        Returns 200 if both are reachable, 503 if either backend fails.
+        """
+        services_status = {
+            "database": "unknown",
+            "redis": "unknown",
+        }
+        is_healthy = True
+
+        try:
+            db_session.execute(text("SELECT 1"))
+            services_status["database"] = "healthy"
+        except Exception as err:
+            logger.error(f"Health check: PostgreSQL unreachable: {err}")
+            services_status["database"] = f"unhealthy: {str(err)}"
+            is_healthy = False
+
+        try:
+            if app.redis_client.ping():
+                services_status["redis"] = "healthy"
+            else:
+                services_status["redis"] = "unhealthy: ping returned False"
+                is_healthy = False
+        except Exception as err:
+            logger.error(f"Health check: Redis unreachable: {err}")
+            services_status["redis"] = f"unhealthy: {str(err)}"
+            is_healthy = False
+
+        response_payload = {
+            "status": "healthy" if is_healthy else "unhealthy",
+            "services": services_status,
+        }
+
+        status_code = HTTPStatus.OK if is_healthy else HTTPStatus.SERVICE_UNAVAILABLE
+        return jsonify(response_payload), status_code
 
     return app
 
