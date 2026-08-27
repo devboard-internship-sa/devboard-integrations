@@ -1,5 +1,5 @@
 import uuid
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -42,3 +42,30 @@ class NotificationRepository:
         self.db.commit()
         self.db.refresh(notification)
         return notification
+
+    def create_many(
+        self,
+        user_ids: List[uuid.UUID],
+        event_type: str,
+        title: str,
+        body: Optional[str] = None,
+        data: Optional[Dict[str, Any]] = None,
+    ) -> List[Notification]:
+        """Bulk insert notifications for multiple recipients in a single transaction."""
+        if not user_ids:
+            return []
+
+        notifications = [
+            Notification(
+                user_id=uid,
+                event_type=event_type,
+                title=title,
+                body=body,
+                data=data or {},
+            )
+            for uid in user_ids
+        ]
+
+        self.db.add_all(notifications)
+        self.db.commit()
+        return notifications

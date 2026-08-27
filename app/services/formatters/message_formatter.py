@@ -11,6 +11,7 @@ class MessageFormatter:
     def format_sprint_started(self, data: Dict[str, Any]) -> Dict[str, str]:
         sprint_name = data.get("sprint_name", "New Sprint")
         end_date = data.get("end_date", "N/A")
+        end_date = end_date.split("T")[0]
         b = self.b
 
         return {

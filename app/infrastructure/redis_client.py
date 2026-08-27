@@ -23,6 +23,8 @@ class RedisService:
         for key, value in payload.items():
             if isinstance(value, (dict, list)):
                 serialized[key] = json.dumps(value)
+            elif value is None:
+                serialized[key] = ""
             else:
                 serialized[key] = str(value)
 
