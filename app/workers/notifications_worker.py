@@ -1,3 +1,4 @@
+import json
 from typing import Any, Dict
 
 from app.config.logging import logger
@@ -27,47 +28,62 @@ class NotificationtWorker(BaseRedisStreamWorker):
         message_id: str,
         raw_data: Dict[str, Any],
     ):
-        """Processes a stream entry and persists an in-app notification record."""
+        """Processes a stream entry and bulk-creates notification records for all recipients."""
         try:
             event_id, project_id, event_type, payload = self._extract_and_validate(
                 raw_data
             )
 
-            raw_user_id = (
-                payload.get("user_id")
-                or raw_data.get("actor_id")
-                or raw_data.get("user_id")
+            # Extract recipient IDs and exclude actor from receiving own notification
+            raw_recipients = raw_data.get("recipient_ids") or payload.get(
+                "recipient_ids"
             )
-            user_id = self._parse_uuid(raw_user_id)
+            if isinstance(raw_recipients, str):
+                try:
+                    raw_recipients = json.loads(raw_recipients)
+                except Exception:
+                    raw_recipients = []
+
+            recipient_uuids = []
+            if isinstance(raw_recipients, list) and raw_recipients:
+                for item in raw_recipients:
+                    parsed_id = self._parse_uuid(item)
+                    if parsed_id and parsed_id not in recipient_uuids:
+                        recipient_uuids.append(parsed_id)
+
+            actor_id = self._parse_uuid(
+                raw_data.get("actor_id") or raw_data.get("user_id")
+            )
+            if actor_id and len(recipient_uuids) > 1:
+                recipient_uuids = [uid for uid in recipient_uuids if uid != actor_id]
 
             # Validate mandatory notification fields
-            if not event_type or not user_id:
+            if not event_type or not recipient_uuids:
                 logger.warning(
-                    f"Skipping notification for message {message_id}: missing event_type or valid user_id"
+                    f"Skipping notification for message {message_id}: missing event_type or valid recipient(s)"
                 )
-
                 self.redis_service.ack(stream_name, group_name, message_id)
                 return
 
-            # Construct title & body from payload or fallbacks
             title = (
                 payload.get("title")
                 or f"Notification: {event_type.replace('_', ' ').title()}"
             )
-            body = payload.get("body") or payload.get("message")
+            body = payload.get("body")
 
+            # Bulk insert records
             db = db_session()
             try:
                 notification_repo = NotificationRepository(db=db)
-                notification = notification_repo.create(
-                    user_id=user_id,
+                created_notifications = notification_repo.create_many(
+                    user_ids=recipient_uuids,
                     event_type=event_type,
                     title=title,
                     body=body,
                     data=payload,
                 )
                 logger.info(
-                    f"Created notification {notification.id} for user {user_id} (event: {event_type})"
+                    f"Created {len(created_notifications)} notifications for event '{event_type}' (message ID: {message_id})"
                 )
             finally:
                 db_session.remove()
@@ -92,9 +108,9 @@ if __name__ == "__main__":
 
     worker = NotificationtWorker(redis_service=redis_service)
 
-    logger.info("Starting Integrations Worker CLI...")
+    logger.info("Starting Notifications Worker CLI...")
     try:
         worker.run()
     except KeyboardInterrupt:
         worker.stop()
-        print("\nIntegrations worker stopped.")
+        print("\nNotifications worker stopped.")

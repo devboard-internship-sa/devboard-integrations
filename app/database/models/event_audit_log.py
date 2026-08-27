@@ -22,6 +22,7 @@ class EventStatusEnum(str, enum.Enum):
     PROCESSED = "processed"
     DISPATCHED = "dispatched"
     FAILED = "failed"
+    IGNORED = "ignored"
 
 
 class EventAuditLog(Base):

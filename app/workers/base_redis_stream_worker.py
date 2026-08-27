@@ -130,7 +130,9 @@ class BaseRedisStreamWorker:
     ) -> tuple[uuid.UUID | None, uuid.UUID | None, str | None, dict]:
         """Extracts and validates event data, returning (event_id, project_id, event_type, payload)."""
         event_id = self._parse_uuid(raw_data.get("id"))
-        project_id = self._parse_uuid(raw_data.get("project_id"))
+        raw_project_id = raw_data.get("project_id")
+        project_id = self._parse_uuid(raw_project_id) if raw_project_id else None
+
         event_type = raw_data.get("event_type")
 
         payload = raw_data.get("payload") or {}

@@ -47,6 +47,7 @@ class EventAuditLogService:
             event_type=data.event_type,
             project_id=data.project_id,
             actor_id=data.user_id,
+            recipient_ids=data.recipient_ids,
             source=data.source,
             payload=data.payload,
         ).model_dump(mode="json")
