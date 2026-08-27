@@ -1,0 +1,59 @@
+import uuid
+from typing import Any, Dict, List, Optional
+
+from app.database.repositories.notification_repository import (
+    NotificationRepository,
+)
+from app.schemas.notification import (
+    MarkAllReadResponse,
+    NotificationResponse,
+    UnreadCountResponse,
+)
+
+
+class NotificationService:
+    def __init__(self, repository: NotificationRepository):
+        self.repository = repository
+
+    def list_user_notifications(
+        self, user_id: uuid.UUID, is_read: Optional[bool] = None
+    ) -> Optional[List[Dict[str, Any]]]:
+        """Retrieves notifications for the user; returns None if user has no notification records."""
+        if not self.repository.user_has_notifications(user_id=user_id):
+            return None
+
+        notifications = self.repository.list_user_notifications(
+            user_id=user_id, is_read=is_read
+        )
+
+        return [
+            NotificationResponse.model_validate(n).model_dump(mode="json")
+            for n in notifications
+        ]
+
+    def mark_notification_read(
+        self, notification_id: uuid.UUID, user_id: uuid.UUID
+    ) -> Optional[Dict[str, Any]]:
+        """Marks an individual notification as read. Returns None if not found or unauthorized."""
+        notification = self.repository.mark_read(
+            notification_id=notification_id, user_id=user_id
+        )
+        if not notification:
+            return None
+        return NotificationResponse.model_validate(notification).model_dump(mode="json")
+
+    def mark_all_notifications_read(self, user_id: uuid.UUID) -> Dict[str, Any]:
+        """Marks all notifications as read in bulk for a user."""
+        updated_count = self.repository.mark_all_read(user_id=user_id)
+        return MarkAllReadResponse(updated_count=updated_count).model_dump(mode="json")
+
+    def get_unread_count(self, user_id: uuid.UUID) -> Dict[str, Any]:
+        """Fetches the total unread notifications count for badge counters."""
+        unread_count = self.repository.count_unread_notifications(user_id=user_id)
+        return UnreadCountResponse(unread_count=unread_count).model_dump(mode="json")
+
+    def delete_notification(
+        self, notification_id: uuid.UUID, user_id: uuid.UUID
+    ) -> bool:
+        """Deletes a notification. Returns False if not found or unauthorized."""
+        return self.repository.delete(notification_id=notification_id, user_id=user_id)
