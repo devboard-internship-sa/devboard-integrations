@@ -2,6 +2,7 @@ import uuid
 from typing import Any, Dict, List, Optional
 
 from app.config.logging import logger
+from app.database.event_type_enum import EventTypeEnum
 from app.database.models import EventStatusEnum
 from app.database.repositories.event_log_repository import (
     EventAuditLogRepository,
@@ -32,18 +33,26 @@ class EventAuditLogService:
             raise RuntimeError("RedisService must be provided to ingest events.")
 
         data = EventIngestRequest.model_validate(raw_data)
-
-        event_log = self.repository.create(
-            event_type=data.event_type,
-            project_id=data.project_id,
-            actor_id=data.user_id,
-            source=data.source,
-            payload=data.payload,
-            status=EventStatusEnum.QUEUED,
+        event_id = uuid.uuid4()
+        is_audited = data.event_type in (
+            EventTypeEnum.SPRINT_COMPLETED,
+            EventTypeEnum.SPRINT_STARTED,
+            EventTypeEnum.TICKET_ASSIGNED,
         )
 
+        if is_audited:
+            event_log = self.repository.create(
+                event_type=data.event_type,
+                project_id=data.project_id,
+                actor_id=data.user_id,
+                source=data.source,
+                payload=data.payload,
+                status=EventStatusEnum.QUEUED,
+            )
+            event_id = event_log.id
+
         stream_payload = StreamEventPayload(
-            id=event_log.id,
+            id=event_id,
             event_type=data.event_type,
             project_id=data.project_id,
             actor_id=data.user_id,
@@ -58,21 +67,25 @@ class EventAuditLogService:
             )
         except Exception as err:
             logger.warning(
-                f"Failed to publish event {event_log.id} to stream '{stream_name}'. "
-                f"Marking audit log as FAILED: {err}"
+                f"Failed to publish event {event_id} to stream '{stream_name}': {err}"
             )
 
-            self.update_log_status(
-                log_id=event_log.id,
-                status=EventStatusEnum.FAILED,
-                error_message=f"Redis publishing error: {str(err)}",
-            )
+            if is_audited:
+                self.update_log_status(
+                    log_id=event_id,
+                    status=EventStatusEnum.FAILED,
+                    error_message=f"Redis publishing error: {str(err)}",
+                )
             raise err
 
         return EventIngestResponse(
-            status=EventStatusEnum.QUEUED.value,
+            status=(
+                EventStatusEnum.QUEUED.value
+                if is_audited
+                else EventStatusEnum.PROCESSED.value
+            ),
             stream_id=stream_id,
-            id=event_log.id,
+            id=event_id,
         ).model_dump(mode="json")
 
     def get_log(self, log_id: uuid.UUID) -> Optional[Dict[str, Any]]:
