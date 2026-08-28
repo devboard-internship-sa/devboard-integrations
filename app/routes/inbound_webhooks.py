@@ -95,7 +95,7 @@ def update_webook(project_id: uuid.UUID, webhook_id: uuid.UUID):
 def delete_webook(project_id: uuid.UUID, webhook_id: uuid.UUID):
     """Delete an inbound webhook configuration."""
     service = get_service()
-    success = service.delete_webhhok(
+    success = service.delete_webhook(
         webhook_id=webhook_id,
         project_id=project_id,
     )

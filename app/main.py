@@ -14,6 +14,7 @@ from app.routes.events import events_bp
 from app.routes.inbound_webhooks import inbound_config_bp
 from app.routes.logs import logs_bp
 from app.routes.notifications import notifications_bp
+from app.routes.webhooks import webhooks_bp
 
 
 def create_app():
@@ -29,6 +30,7 @@ def create_app():
     app.register_blueprint(logs_bp)
     app.register_blueprint(notifications_bp)
     app.register_blueprint(inbound_config_bp)
+    app.register_blueprint(webhooks_bp)
 
     @app.teardown_appcontext
     def shutdown_session(exception=None):
