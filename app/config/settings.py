@@ -9,6 +9,8 @@ class Settings(BaseSettings):
     REDIS_URL: str
     SQL_ECHO: bool = Field(default=False)
 
+    DEVBOARD_INTEGRATIONS_URL: str
+
     # --- STREAM NAME ---
     STREAM_EVENTS_CORE: str = "stream:events:core"
     INTEGRATIONS_GROUP_NAME: str = "integrations-group"

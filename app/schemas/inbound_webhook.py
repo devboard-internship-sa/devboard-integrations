@@ -1,0 +1,30 @@
+import uuid
+from datetime import datetime
+from typing import Optional
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.database.models import WebhookProviderEnum
+
+
+class InboundWebhookCreate(BaseModel):
+    provider: WebhookProviderEnum = Field(default=WebhookProviderEnum.GITHUB)
+
+
+class InboundWebhookUpdate(BaseModel):
+    is_active: Optional[bool] = None
+    regenerate_secret: bool = Field(default=False)
+
+
+class InboundWebhookResponse(BaseModel):
+    id: uuid.UUID
+    project_id: uuid.UUID
+    provider: WebhookProviderEnum
+    is_active: bool
+    created_at: datetime
+
+    # Unmasked secret is returned only upon initial creation or explicit secret regeneration
+    secret_token: Optional[str] = None
+    webhook_url: Optional[str] = None
+
+    model_config = ConfigDict(from_attributes=True)
