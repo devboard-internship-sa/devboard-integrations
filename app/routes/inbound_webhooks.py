@@ -1,0 +1,60 @@
+import uuid
+from http import HTTPStatus
+from typing import Optional
+
+from flask import Blueprint, jsonify, request
+from pydantic import ValidationError
+
+from app.config.internal import verify_internal_service_key
+from app.database.connection import get_db_session
+from app.database.repositories.inbound_webhook_repository import (
+    InboundWebhookRepository,
+)
+from app.services.inbound_webhook_service import InboundWebhookService
+
+inbound_config_bp = Blueprint(
+    "inbound_webhook_config",
+    __name__,
+    url_prefix="/api/projects/<uuid:project_id>/webhooks/inbound",
+)
+inbound_config_bp.before_request(verify_internal_service_key)
+
+
+def get_service() -> InboundWebhookService:
+    session = get_db_session()
+    repo = InboundWebhookRepository(db=session)
+    return InboundWebhookService(repository=repo)
+
+
+@inbound_config_bp.post("/")
+def create_webhook(project_id: uuid.UUID):
+    """Create a new inbound webhook integration and generate a secret token."""
+    body = request.get_json() or {}
+    try:
+        service = get_service()
+        response_data = service.create_webhook(project_id=project_id, raw_data=body)
+        return jsonify(response_data), HTTPStatus.CREATED
+
+    except ValidationError as err:
+        return jsonify({"errors": err.errors()}), HTTPStatus.UNPROCESSABLE_ENTITY
+
+    except ValueError as err:
+        return jsonify({"error": str(err)}), HTTPStatus.CONFLICT
+
+
+@inbound_config_bp.get("/<uuid:webhook_id>/")
+def get_webhook(project_id: uuid.UUID, webhook_id: uuid.UUID):
+    """Get details of a specific inbound webhook configuration."""
+    try:
+        service = get_service()
+        response_data = service.get_webhook(
+            project_id=project_id, webhook_id=webhook_id
+        )
+        if not response_data:
+            return jsonify(
+                {"error": "Webhook configuration not found"}
+            ), HTTPStatus.NOT_FOUND
+
+        return jsonify(response_data), HTTPStatus.OK
+    except ValidationError as err:
+        return jsonify({"errors": err.errors()}), HTTPStatus.UNPROCESSABLE_ENTITY
