@@ -42,6 +42,17 @@ def create_webhook(project_id: uuid.UUID):
         return jsonify({"error": str(err)}), HTTPStatus.CONFLICT
 
 
+@inbound_config_bp.get("/")
+def list_webhooks(project_id: uuid.UUID):
+    """List all inbound webhook configurations for a project."""
+    try:
+        service = get_service()
+        response_data = service.list_project_webhooks(project_id=project_id)
+        return jsonify(response_data), HTTPStatus.OK
+    except ValidationError as err:
+        return jsonify({"errors": err.errors()}), HTTPStatus.UNPROCESSABLE_ENTITY
+
+
 @inbound_config_bp.get("/<uuid:webhook_id>/")
 def get_webhook(project_id: uuid.UUID, webhook_id: uuid.UUID):
     """Get details of a specific inbound webhook configuration."""
@@ -58,3 +69,39 @@ def get_webhook(project_id: uuid.UUID, webhook_id: uuid.UUID):
         return jsonify(response_data), HTTPStatus.OK
     except ValidationError as err:
         return jsonify({"errors": err.errors()}), HTTPStatus.UNPROCESSABLE_ENTITY
+
+
+@inbound_config_bp.put("/<uuid:webhook_id>/")
+def update_webook(project_id: uuid.UUID, webhook_id: uuid.UUID):
+    """Update active status or rotate secret token."""
+    body = request.get_json() or {}
+    try:
+        service = get_service()
+        response_data = service.update_webhook(
+            project_id=project_id, webhook_id=webhook_id, raw_data=body
+        )
+        if not response_data:
+            return jsonify(
+                {"error": "Webhook configuration not found"}
+            ), HTTPStatus.NOT_FOUND
+
+        return jsonify(response_data), HTTPStatus.OK
+
+    except ValidationError as err:
+        return jsonify({"errors": err.errors()}), HTTPStatus.UNPROCESSABLE_ENTITY
+
+
+@inbound_config_bp.delete("/<uuid:webhook_id>/")
+def delete_webook(project_id: uuid.UUID, webhook_id: uuid.UUID):
+    """Delete an inbound webhook configuration."""
+    service = get_service()
+    success = service.delete_webhhok(
+        webhook_id=webhook_id,
+        project_id=project_id,
+    )
+    if not success:
+        return jsonify(
+            {"error": "Webhook configuration not found"}
+        ), HTTPStatus.NOT_FOUND
+
+    return "", HTTPStatus.NO_CONTENT

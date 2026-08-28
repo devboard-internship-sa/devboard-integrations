@@ -60,9 +60,52 @@ class InboundWebhookService:
             return None
 
         response = InboundWebhookResponse.model_validate(webhook)
-        
+
         response.secret_token = f"whsec_****{webhook.secret_token[-4:]}"
         response.webhook_url = self._format_webhook_url(
             webhook.provider.value, project_id
+        )
+        return response.model_dump(mode="json")
+
+    def list_project_webhooks(self, project_id: uuid.UUID) -> List[Dict[str, Any]]:
+        """List all webhooks for a project with masked secrets."""
+        webhooks = self.repository.get_filtered_webhooks(project_id=project_id)
+        result = []
+        for wh in webhooks:
+            item = InboundWebhookResponse.model_validate(wh)
+            item.secret_token = f"whsec_****{wh.secret_token[-4:]}"
+            item.webhook_url = self._format_webhook_url(wh.provider.value, project_id)
+            result.append(item.model_dump(mode="json"))
+        return result
+
+    def delete_webhhok(self, project_id: uuid.UUID, webhook_id: uuid.UUID) -> bool:
+        """Delete a webhook config."""
+        return self.repository.delete(project_id=project_id, webhook_id=webhook_id)
+
+    def update_webhook(
+        self, project_id: uuid.UUID, webhook_id: uuid.UUID, raw_data: Dict[str, Any]
+    ) -> Optional[Dict[str, Any]]:
+        """Update active status or rotate the secret token."""
+        payload = InboundWebhookUpdate.model_validate(raw_data)
+        webhook = self.repository.get_by_id(webhook_id=webhook_id)
+        if not webhook or webhook.project_id != project_id:
+            return None
+
+        new_secret = secrets.token_hex(32) if payload.regenerate_secret else None
+
+        updated_webhook = self.repository.update(
+            webhook=webhook, is_active=payload.is_active, new_secret_token=new_secret
+        )
+
+        response = InboundWebhookResponse.model_validate(updated_webhook)
+        if new_secret:
+            response.secret_token = new_secret
+        else:
+            response.secret_token = response.secret_token = (
+                f"whsec_****{updated_webhook.secret_token[-4:]}"
+            )
+
+        response.webhook_url = self._format_webhook_url(
+            updated_webhook.provider.value, project_id
         )
         return response.model_dump(mode="json")
