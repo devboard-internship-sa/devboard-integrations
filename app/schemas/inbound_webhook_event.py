@@ -1,8 +1,27 @@
 import uuid
 from datetime import datetime
+from enum import Enum
 from typing import List, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
+
+
+class TicketLocationType(str, Enum):
+    BRANCH = "branch"
+    COMMIT = "commit"
+    PULL_REQUEST = "pull_request"
+    MERGE_REQUEST = "merge_request"
+
+
+class TicketContext(BaseModel):
+    ticket_key: str
+    location: TicketLocationType
+    message: Optional[str] = None  # Commit message, PR title, or branch ref text
+    url: Optional[str] = None  # Direct link to commit / PR / MR
+    commit_sha: Optional[str] = None  # Short SHA if from commit
+    author: Optional[str] = None
+
+    model_config = ConfigDict(extra="ignore")
 
 
 class GitCommit(BaseModel):

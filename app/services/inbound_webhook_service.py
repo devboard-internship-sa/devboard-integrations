@@ -23,7 +23,18 @@ from app.schemas.inbound_webhook_event import (
     GitHubWebhookPayload,
     GitLabWebhookPayload,
     GitWebhookResponse,
+    TicketContext,
+    TicketLocationType,
 )
+
+TICKET_KEY_REGEX = re.compile(r"\b[A-Z]{2,10}-\d+\b")
+
+
+def find_ticket_keys(text: Optional[str]) -> List[str]:
+    """Extracts sorted, unique ticket keys matching the regex pattern from a text string."""
+    if not text:
+        return []
+    return sorted(list(set(TICKET_KEY_REGEX.findall(text))))
 
 
 class InboundWebhookService:
@@ -145,56 +156,72 @@ class InboundWebhookService:
         return hmac.compare_digest(token_header.strip(), secret.strip())
 
     @staticmethod
-    def extract_ticket_keys(
+    def extract_ticket_contexts(
         payload: Union[GitHubWebhookPayload, GitLabWebhookPayload],
     ) -> List[str]:
         """
-        Extracts unique ticket keys (e.g. DEV-42) from Git commits,
+        Extracts unique ticket keys (e.g. DEV-42) with rich context from Git commits,
         PR/MR title and body/description, and branch refs across both GitHub and GitLab.
         """
-        TICKET_KEY_REGEX = re.compile(r"\b[A-Z]{2,10}-\d+\b")
-        text = []
-
-        # Branch or tag ref
-        if payload.ref:
-            text.append(payload.ref)
+        contexts = []
 
         # Push commits
-        for commit in payload.commits:
+        commits = list(payload.commits)
+        if (
+            isinstance(payload, GitHubWebhookPayload)
+            and not commits
+            and payload.head_commit
+        ):
+            commits.append(payload.head_commit)
+
+        for commit in commits:
             if commit.message:
-                text.append(commit.message)
+                for key in find_ticket_keys(commit.message):
+                    contexts.append(
+                        TicketContext(
+                            ticket_key=key,
+                            location=TicketLocationType.COMMIT,
+                            message=commit.message.strip(),
+                            url=commit.url,
+                            commit_sha=commit.id[:8] if commit.id else None,
+                        )
+                    )
 
-        if isinstance(payload, GitHubWebhookPayload):
-            # If commits list is empty, check head_commit
-            if (
-                not payload.commits
-                and payload.head_commit
-                and payload.head_commit.message
-            ):
-                text.append(payload.head_commit.message)
+        # GitHub Pull Request
+        if (
+            isinstance(payload, GitHubWebhookPayload)
+            and payload.pull_request is not None
+        ):
+            pr = payload.pull_request
+            combined_pr_text = f"{pr.title or ''} {pr.body or ''}"
+            for key in find_ticket_keys(combined_pr_text):
+                contexts.append(
+                    TicketContext(
+                        ticket_key=key,
+                        location=TicketLocationType.PULL_REQUEST,
+                        message=pr.title,
+                        url=pr.html_url,
+                    )
+                )
 
-            # Pull requests title and description
-            if payload.pull_request:
-                if payload.pull_request.title:
-                    text.append(payload.pull_request.title)
-                if payload.pull_request.body:
-                    text.append(payload.pull_request.body)
+        # GitLab Merge Request
+        elif (
+            isinstance(payload, GitLabWebhookPayload)
+            and payload.object_attributes is not None
+        ):
+            mr = payload.object_attributes
+            combined_mr_text = f"{mr.title or ''} {mr.description or ''}"
+            for key in find_ticket_keys(combined_mr_text):
+                contexts.append(
+                    TicketContext(
+                        ticket_key=key,
+                        location=TicketLocationType.MERGE_REQUEST,
+                        message=mr.title,
+                        url=mr.url,
+                    )
+                )
 
-        elif isinstance(payload, GitLabWebhookPayload):
-            # Merge requests title and description
-            if payload.object_attributes:
-                if payload.object_attributes.title:
-                    text.append(payload.object_attributes.title)
-                if payload.object_attributes.description:
-                    text.append(payload.object_attributes.description)
-
-        if not text:
-            return []
-
-        combined_text = " ".join(text)
-        matches = TICKET_KEY_REGEX.findall(combined_text)
-
-        return sorted(list(set(matches)))
+        return contexts
 
     def process_git_event(
         self,
@@ -209,11 +236,13 @@ class InboundWebhookService:
         Parses Git webhook events (GitHub/GitLab), extracts ticket keys,
         and publishes a normalized event to the Redis stream if ticket keys exist.
         """
-        ticket_keys: List[str] = self.extract_ticket_keys(payload)
+        ticket_contexts = self.extract_ticket_contexts(payload)
 
-        if not ticket_keys:
+        if not ticket_contexts:
             logger.info(f"No ticket keys found in {provider.value} event. Skipping.")
             return None
+
+        unique_ticket_keys = sorted(list(set(tc.ticket_key for tc in ticket_contexts)))
 
         if provider == WebhookProviderEnum.GITLAB and isinstance(
             payload, GitLabWebhookPayload
@@ -236,7 +265,10 @@ class InboundWebhookService:
             source=provider.value,
             payload={
                 "delivery_id": delivery_header,
-                "ticket_keys": ticket_keys,
+                "ticket_keys": unique_ticket_keys,
+                "ticket_contexts": [
+                    tc.model_dump(mode="json") for tc in ticket_contexts
+                ],
             },
         )
 
@@ -254,6 +286,6 @@ class InboundWebhookService:
         return GitWebhookResponse(
             status=EventStatusEnum.QUEUED.value,
             event_id=event_id,
-            tickets_detected=ticket_keys,
+            tickets_detected=unique_ticket_keys,
             stream_id=str(stream_id) if stream_id else None,
         )
