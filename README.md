@@ -91,7 +91,7 @@ Health check endpoint: `http://127.0.0.1:8002/health/`
 
 ### 2. Start the Background Stream Worker 
 
-Start the background worker to consume events from Redis Streams and dispatch notifications:
+Start the background workers to consume events from Redis Streams and dispatch notifications:
 
 ```bash
 py -m app.workers.integrations_worker
@@ -99,4 +99,34 @@ py -m app.workers.integrations_worker
 
 ```bash
 py -m app.workers.notifications_worker
+```
+
+### 3. Start ngrok for GitHub/GitLab Webhook Testing
+
+Start ngrok to expose your local application so you can test inbound webhooks from GitHub and GitLab, including ticket key mentions:
+
+```bash
+ngrok http 8002
+```
+
+Use the generated public URL as the webhook URL in your GitHub or GitLab webhook configuration.
+
+### 4. Monitor and manage the Redis Event Stream
+
+Connect to the Redis container:
+
+```bash
+docker exec -it devboard-redis redis-cli
+```
+
+View all messages in the event stream:
+
+```bash
+XRANGE stream:events:core - +
+```
+
+Clear all messages from the stream:
+
+```bash
+XTRIM stream:events:core MAXLEN 0
 ```

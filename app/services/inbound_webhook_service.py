@@ -3,7 +3,7 @@ import hmac
 import re
 import secrets
 import uuid
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Union
 
 from app.config.logging import logger
 from app.config.settings import settings
@@ -21,7 +21,8 @@ from app.schemas.inbound_webhook import (
 )
 from app.schemas.inbound_webhook_event import (
     GitHubWebhookPayload,
-    GitHubWebhookResponse,
+    GitLabWebhookPayload,
+    GitWebhookResponse,
 )
 
 
@@ -137,10 +138,19 @@ class InboundWebhookService:
         return hmac.compare_digest(computed, signature_header)
 
     @staticmethod
-    def extract_ticket_keys(payload: GitHubWebhookPayload) -> List[str]:
+    def verify_gitlab_token(token_header: Optional[str], secret: str) -> bool:
+        """Validates GitLab X-Gitlab-Token header using constant-time string comparison."""
+        if not token_header or not secret:
+            return False
+        return hmac.compare_digest(token_header.strip(), secret.strip())
+
+    @staticmethod
+    def extract_ticket_keys(
+        payload: Union[GitHubWebhookPayload, GitLabWebhookPayload],
+    ) -> List[str]:
         """
-        Extracts unique ticket keys (e.g. DEV-42) from git commits,
-        PR title/body, and branch refs using the typed schema.
+        Extracts unique ticket keys (e.g. DEV-42) from Git commits,
+        PR/MR title and body/description, and branch refs across both GitHub and GitLab.
         """
         TICKET_KEY_REGEX = re.compile(r"\b[A-Z]{2,10}-\d+\b")
         text = []
@@ -154,16 +164,29 @@ class InboundWebhookService:
             if commit.message:
                 text.append(commit.message)
 
-        # If commits list is empty, check head_commit
-        if not payload.commits and payload.head_commit and payload.head_commit.message:
-            text.append(payload.head_commit.message)
+        if isinstance(payload, GitHubWebhookPayload):
+            # If commits list is empty, check head_commit
+            if (
+                not payload.commits
+                and payload.head_commit
+                and payload.head_commit.message
+            ):
+                text.append(payload.head_commit.message)
 
-        # Pull requests title and description
-        if payload.pull_request:
-            if payload.pull_request.title:
-                text.append(payload.pull_request.title)
-            if payload.pull_request.body:
-                text.append(payload.pull_request.body)
+            # Pull requests title and description
+            if payload.pull_request:
+                if payload.pull_request.title:
+                    text.append(payload.pull_request.title)
+                if payload.pull_request.body:
+                    text.append(payload.pull_request.body)
+
+        elif isinstance(payload, GitLabWebhookPayload):
+            # Merge requests title and description
+            if payload.object_attributes:
+                if payload.object_attributes.title:
+                    text.append(payload.object_attributes.title)
+                if payload.object_attributes.description:
+                    text.append(payload.object_attributes.description)
 
         if not text:
             return []
@@ -173,27 +196,44 @@ class InboundWebhookService:
 
         return sorted(list(set(matches)))
 
-    def process_github_event(
+    def process_git_event(
         self,
         project_id: uuid.UUID,
+        provider: WebhookProviderEnum,
         event_type_header: str,
         delivery_header: Optional[str],
-        payload: GitHubWebhookPayload,
+        payload: Union[GitHubWebhookPayload, GitLabWebhookPayload],
         stream_name: str = "stream:events:core",
-    ) -> GitHubWebhookResponse:
-        """Parses GitHub commits and pull request fields and publishes
-        normalized event to Redis."""
-        event_id = uuid.uuid4()
+    ) -> Optional[GitWebhookResponse]:
+        """
+        Parses Git webhook events (GitHub/GitLab), extracts ticket keys,
+        and publishes a normalized event to the Redis stream if ticket keys exist.
+        """
         ticket_keys: List[str] = self.extract_ticket_keys(payload)
-        normalized_event_type = f"github.{event_type_header.lower().strip()}"
 
+        if not ticket_keys:
+            logger.info(f"No ticket keys found in {provider.value} event. Skipping.")
+            return None
+
+        if provider == WebhookProviderEnum.GITLAB and isinstance(
+            payload, GitLabWebhookPayload
+        ):
+            event_name = payload.object_kind or event_type_header.lower().replace(
+                " hook", ""
+            ).replace(" ", "_")
+        else:
+            event_name = event_type_header.lower().strip()
+
+        normalized_event_type = f"{provider.value}.{event_name}"
+
+        event_id = uuid.uuid4()
         event_payload = StreamEventPayload(
             id=event_id,
             event_type=normalized_event_type,
             project_id=project_id,
             actor_id=None,
             recipient_ids=[],
-            source=WebhookProviderEnum.GITHUB.value,
+            source=provider.value,
             payload={
                 "delivery_id": delivery_header,
                 "ticket_keys": ticket_keys,
@@ -211,7 +251,7 @@ class InboundWebhookService:
             )
             raise err
 
-        return GitHubWebhookResponse(
+        return GitWebhookResponse(
             status=EventStatusEnum.QUEUED.value,
             event_id=event_id,
             tickets_detected=ticket_keys,

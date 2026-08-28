@@ -1,5 +1,6 @@
 import uuid
 from http import HTTPStatus
+from typing import Callable, Type, Union
 
 from flask import Blueprint, current_app, jsonify, request
 from pydantic import ValidationError
@@ -11,7 +12,7 @@ from app.database.repositories.inbound_webhook_repository import (
     InboundWebhookRepository,
 )
 from app.infrastructure.redis_client import RedisService
-from app.schemas.inbound_webhook_event import GitHubWebhookPayload
+from app.schemas.inbound_webhook_event import GitHubWebhookPayload, GitLabWebhookPayload
 from app.services.inbound_webhook_service import InboundWebhookService
 
 webhooks_bp = Blueprint("webhooks", __name__, url_prefix="/api/webhooks")
@@ -24,10 +25,15 @@ def get_service() -> InboundWebhookService:
     return InboundWebhookService(repository=repo, redis_service=redis_service)
 
 
-@webhooks_bp.post("/github/")
-def handle_github_webhooks():
+def _handle_git_webhook(
+    provider: WebhookProviderEnum,
+    payload_schema: Type[Union[GitHubWebhookPayload, GitLabWebhookPayload]],
+    auth_validator: Callable[[InboundWebhookService, str], bool],
+    event_type: str,
+    delivery_id: str | None = None,
+):
     """
-    Ingest GitHub webhook events: Validates the HMAC-SHA256 signature against the
+    Universal controller for Git provider webhooks. Validates the signature against the
     project secret, extracts detected ticket keys from push/PR payloads, and publishes
     the event to Redis.
     """
@@ -45,38 +51,74 @@ def handle_github_webhooks():
     # Fetch active webhook config & verify signature
     service = get_service()
     active_webhooks = service.repository.get_filtered_webhooks(
-        project_id=project_id, provider=WebhookProviderEnum.GITHUB, is_active=True
+        project_id=project_id, provider=provider, is_active=True
     )
 
     if not active_webhooks:
         return jsonify({"error": "No active webhook found"}), HTTPStatus.UNAUTHORIZED
 
-    raw_body = request.get_data()
-    sig_header = request.headers.get("X-Hub-Signature-256")
-    if not service.verify_github_signature(
-        raw_body, active_webhooks[0].secret_token, sig_header
-    ):
-        return jsonify({"error": "Invalid signature"}), HTTPStatus.UNAUTHORIZED
+    secret_token = active_webhooks[0].secret_token
+    if not auth_validator(service, secret_token):
+        return (
+            jsonify({"error": "Invalid authentication token/signature"}),
+            HTTPStatus.UNAUTHORIZED,
+        )
 
-    # Extract GitHub headers & validate raw JSON
-    event_type = request.headers.get("X-GitHub-Event", "push")
-    delivery_id = request.headers.get("X-GitHub-Delivery")
-
-    if event_type == "ping":
+    if event_type.lower() in ("ping", "test"):
         return jsonify({"message": "pong"}), HTTPStatus.OK
 
     try:
         body = request.get_json() or {}
-        validated_payload = GitHubWebhookPayload.model_validate(body)
+        validated_payload = payload_schema.model_validate(body)
     except ValidationError as err:
         return jsonify({"errors": err.errors()}), HTTPStatus.UNPROCESSABLE_ENTITY
 
-    result = service.process_github_event(
+    result = service.process_git_event(
         project_id=project_id,
+        provider=provider,
         event_type_header=event_type,
         delivery_header=delivery_id,
         payload=validated_payload,
         stream_name=settings.STREAM_EVENTS_CORE,
     )
 
+    if not result:
+        return "", HTTPStatus.NO_CONTENT
+
     return jsonify(result.model_dump(mode="json")), HTTPStatus.ACCEPTED
+
+
+@webhooks_bp.post("/github/")
+def handle_github_webhooks():
+    """Ingest GitHub webhook events."""
+    raw_body = request.get_data()
+    sig_header = request.headers.get("X-Hub-Signature-256")
+
+    event_type = request.headers.get("X-GitHub-Event", "push")
+    delivery_id = request.headers.get("X-GitHub-Delivery")
+
+    return _handle_git_webhook(
+        provider=WebhookProviderEnum.GITHUB,
+        payload_schema=GitHubWebhookPayload,
+        auth_validator=lambda service, secret: service.verify_github_signature(
+            raw_body, secret, sig_header
+        ),
+        event_type=event_type,
+        delivery_id=delivery_id,
+    )
+
+
+@webhooks_bp.post("/gitlab/")
+def handle_gitlab_webhooks():
+    """Ingest GitLab webhook events."""
+    token_header = request.headers.get("X-Gitlab-Token")
+
+    return _handle_git_webhook(
+        provider=WebhookProviderEnum.GITLAB,
+        payload_schema=GitLabWebhookPayload,
+        auth_validator=lambda service, secret: service.verify_gitlab_token(
+            token_header, secret
+        ),
+        event_type=request.headers.get("X-Gitlab-Event", "Push Hook"),
+        delivery_id=None,
+    )
