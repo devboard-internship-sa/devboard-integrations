@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.database.event_type_enum import EventTypeEnum
 from app.database.models import ProviderEnum
+from app.utils import sanitize_webhook_url
 from app.utils.validate_trusted_webhook_url import validate_trusted_webhook_url
 
 
@@ -50,6 +51,12 @@ class ChannelConfigResponse(ChannelConfigBase):
     updated_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+    @field_validator("webhook_url", mode="before")
+    @classmethod
+    def mask_webhook_url(cls, v: Optional[str]) -> Optional[str]:
+        """Sanitizes/masks the sensitive token in the webhook URL for API responses."""
+        return sanitize_webhook_url(v)
 
     @field_validator("config", mode="before")
     @classmethod

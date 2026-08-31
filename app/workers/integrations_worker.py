@@ -57,7 +57,7 @@ class EventWorker(BaseRedisStreamWorker):
                 self.redis_service.ack(stream_name, group_name, message_id)
                 return
 
-            # Validate missign mandatory fields
+            # Validate missing mandatory fields
             if not event_type or not project_id:
                 logger.warning(
                     f"Skipping malformed message (ID: {message_id}): missing event_type or project_id"
@@ -73,6 +73,7 @@ class EventWorker(BaseRedisStreamWorker):
                 return
 
             db = db_session()
+            should_ack = False
             try:
                 # Verify if a message was dispatched and not ack, so the worker doesn't duplicate the work
                 log_repo = EventAuditLogRepository(db=db)
@@ -119,6 +120,7 @@ class EventWorker(BaseRedisStreamWorker):
                                 log_id=event_id,
                                 status=EventStatusEnum.DISPATCHED,
                             )
+                        should_ack = True
                     else:
                         error_msg = "; ".join(dispatch_failures)
                         logger.error(
@@ -140,11 +142,13 @@ class EventWorker(BaseRedisStreamWorker):
                             log_id=event_id,
                             status=EventStatusEnum.PROCESSED,
                         )
+                    should_ack = True
 
             finally:
                 db_session.remove()
 
-            self.redis_service.ack(stream_name, group_name, message_id)
+            if should_ack:
+                self.redis_service.ack(stream_name, group_name, message_id)
 
         except Exception as err:
             logger.error(f"Error processing message {message_id}: {err}", exc_info=True)

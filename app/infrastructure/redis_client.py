@@ -33,7 +33,7 @@ class RedisService:
         )
 
     def create_group(
-        self, stream_name: str, group_name: str, start_id: str = "0"
+        self, stream_name: str, group_name: str, start_id: str = "$"
     ) -> bool:
         """Creates a consumer group."""
         try:

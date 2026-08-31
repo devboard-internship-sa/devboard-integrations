@@ -3,19 +3,13 @@ from http import HTTPStatus
 
 from flask import Blueprint, jsonify, request
 
+from app.config.dependencies import get_service
 from app.config.internal import verify_internal_service_key
-from app.database.connection import get_db_session
 from app.database.repositories.event_log_repository import EventAuditLogRepository
 from app.services.event_service import EventAuditLogService
 
 logs_bp = Blueprint("logs", __name__, url_prefix="/api/logs")
 logs_bp.before_request(verify_internal_service_key)
-
-
-def get_service() -> EventAuditLogService:
-    session = get_db_session()
-    repo = EventAuditLogRepository(db=session)
-    return EventAuditLogService(repository=repo)
 
 
 @logs_bp.get("/")
@@ -25,7 +19,7 @@ def list_logs():
     event_type = request.args.get("event_type", None)
 
     try:
-        service = get_service()
+        service = get_service(EventAuditLogService, EventAuditLogRepository)
         response_data = service.list_filtered_logs(
             project_id=project_id, event_type=event_type
         )
@@ -37,10 +31,10 @@ def list_logs():
         )
 
 
-@logs_bp.get("/<uuid:log_id>")
+@logs_bp.get("/<uuid:log_id>/")
 def get_log(log_id: uuid.UUID):
     """Fetches raw event details and failure tracebacks."""
-    service = get_service()
+    service = get_service(EventAuditLogService, EventAuditLogRepository)
     response_data = service.get_log(log_id=log_id)
     if response_data is None:
         return jsonify({"error": "Log not found"}), HTTPStatus.NOT_FOUND

@@ -2,27 +2,21 @@ import uuid
 from http import HTTPStatus
 from typing import Callable, Type, Union
 
-from flask import Blueprint, current_app, jsonify, request
+from flask import Blueprint, jsonify, request
 from pydantic import ValidationError
 
+from app.config.dependencies import get_service
 from app.config.settings import settings
-from app.database.connection import get_db_session
 from app.database.models.inbound_webhook import WebhookProviderEnum
 from app.database.repositories.inbound_webhook_repository import (
     InboundWebhookRepository,
 )
-from app.infrastructure.redis_client import RedisService
 from app.schemas.inbound_webhook_event import GitHubWebhookPayload, GitLabWebhookPayload
 from app.services.inbound_webhook_service import InboundWebhookService
 
 webhooks_bp = Blueprint("webhooks", __name__, url_prefix="/api/webhooks")
 
-
-def get_service() -> InboundWebhookService:
-    session = get_db_session()
-    repo = InboundWebhookRepository(db=session)
-    redis_service = RedisService(current_app.redis_client)
-    return InboundWebhookService(repository=repo, redis_service=redis_service)
+DEDUPLICATION_TTL_SECONDS = 24 * 60 * 60
 
 
 def _handle_git_webhook(
@@ -49,20 +43,37 @@ def _handle_git_webhook(
         return jsonify({"error": "Invalid project_id format"}), HTTPStatus.BAD_REQUEST
 
     # Fetch active webhook config & verify signature
-    service = get_service()
-    active_webhooks = service.repository.get_filtered_webhooks(
-        project_id=project_id, provider=provider, is_active=True
+    service = get_service(
+        InboundWebhookService, InboundWebhookRepository, with_redis=True
+    )
+    active_webhook = service.repository.get_active_webhook(
+        project_id=project_id, provider=provider
     )
 
-    if not active_webhooks:
+    if not active_webhook:
         return jsonify({"error": "No active webhook found"}), HTTPStatus.UNAUTHORIZED
 
-    secret_token = active_webhooks[0].secret_token
+    secret_token = active_webhook.secret_token
     if not auth_validator(service, secret_token):
         return (
             jsonify({"error": "Invalid authentication token/signature"}),
             HTTPStatus.UNAUTHORIZED,
         )
+
+    if delivery_id:
+        dedup_key = f"webhook_delivery:{provider.value}:{project_id}:{delivery_id}"
+
+        is_new = service.redis_service.redis_client.set(
+            name=dedup_key,
+            value="1",
+            nx=True,
+            ex=DEDUPLICATION_TTL_SECONDS,
+        )
+        if not is_new:
+            return (
+                jsonify({"message": "Duplicate delivery ignored"}),
+                HTTPStatus.OK,
+            )
 
     if event_type.lower() in ("ping", "test"):
         return jsonify({"message": "pong"}), HTTPStatus.OK
@@ -112,6 +123,7 @@ def handle_github_webhooks():
 def handle_gitlab_webhooks():
     """Ingest GitLab webhook events."""
     token_header = request.headers.get("X-Gitlab-Token")
+    delivery_id = request.headers.get("X-Gitlab-Event-UUID")
 
     return _handle_git_webhook(
         provider=WebhookProviderEnum.GITLAB,
@@ -120,5 +132,5 @@ def handle_gitlab_webhooks():
             token_header, secret
         ),
         event_type=request.headers.get("X-Gitlab-Event", "Push Hook"),
-        delivery_id=None,
+        delivery_id=delivery_id,
     )

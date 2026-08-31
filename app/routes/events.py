@@ -1,27 +1,19 @@
 from http import HTTPStatus
 
 import redis
-from flask import Blueprint, current_app, jsonify, request
+from flask import Blueprint, jsonify, request
 from pydantic import ValidationError
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.config.dependencies import get_service
 from app.config.internal import verify_internal_service_key
 from app.config.logging import logger
 from app.config.settings import settings
-from app.database.connection import get_db_session
 from app.database.repositories.event_log_repository import EventAuditLogRepository
-from app.infrastructure.redis_client import RedisService
 from app.services.event_service import EventAuditLogService
 
 events_bp = Blueprint("events", __name__, url_prefix="/api")
 events_bp.before_request(verify_internal_service_key)
-
-
-def get_service() -> EventAuditLogService:
-    session = get_db_session()
-    repo = EventAuditLogRepository(db=session)
-    redis_service = RedisService(current_app.redis_client)
-    return EventAuditLogService(repository=repo, redis_service=redis_service)
 
 
 @events_bp.post("/events/")
@@ -36,7 +28,9 @@ def publish_event():
         )
 
     try:
-        service = get_service()
+        service = get_service(
+            EventAuditLogService, EventAuditLogRepository, with_redis=True
+        )
         response_data = service.ingest_event(
             raw_data=body, stream_name=settings.STREAM_EVENTS_CORE
         )

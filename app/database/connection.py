@@ -15,13 +15,5 @@ class Base(DeclarativeBase):
     pass
 
 
-def get_db():
-    db = db_session()
-    try:
-        yield db
-    finally:
-        db_session.remove()
-
-
 def get_db_session():
     return db_session()

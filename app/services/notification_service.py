@@ -18,10 +18,7 @@ class NotificationService:
     def list_user_notifications(
         self, user_id: uuid.UUID, is_read: Optional[bool] = None
     ) -> Optional[List[Dict[str, Any]]]:
-        """Retrieves notifications for the user; returns None if user has no notification records."""
-        if not self.repository.user_has_notifications(user_id=user_id):
-            return None
-
+        """Retrieves notifications for the user; returns empty list if no notifications exist."""
         notifications = self.repository.list_user_notifications(
             user_id=user_id, is_read=is_read
         )

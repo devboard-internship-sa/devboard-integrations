@@ -1,12 +1,11 @@
 import uuid
 from http import HTTPStatus
-from typing import Optional
 
 from flask import Blueprint, jsonify, request
 from pydantic import ValidationError
 
+from app.config.dependencies import get_service
 from app.config.internal import verify_internal_service_key
-from app.database.connection import get_db_session
 from app.database.repositories.inbound_webhook_repository import (
     InboundWebhookRepository,
 )
@@ -20,18 +19,12 @@ inbound_config_bp = Blueprint(
 inbound_config_bp.before_request(verify_internal_service_key)
 
 
-def get_service() -> InboundWebhookService:
-    session = get_db_session()
-    repo = InboundWebhookRepository(db=session)
-    return InboundWebhookService(repository=repo)
-
-
 @inbound_config_bp.post("/")
 def create_webhook(project_id: uuid.UUID):
     """Create a new inbound webhook integration and generate a secret token."""
     body = request.get_json() or {}
     try:
-        service = get_service()
+        service = get_service(InboundWebhookService, InboundWebhookRepository)
         response_data = service.create_webhook(project_id=project_id, raw_data=body)
         return jsonify(response_data), HTTPStatus.CREATED
 
@@ -46,7 +39,7 @@ def create_webhook(project_id: uuid.UUID):
 def list_webhooks(project_id: uuid.UUID):
     """List all inbound webhook configurations for a project."""
     try:
-        service = get_service()
+        service = get_service(InboundWebhookService, InboundWebhookRepository)
         response_data = service.list_project_webhooks(project_id=project_id)
         return jsonify(response_data), HTTPStatus.OK
     except ValidationError as err:
@@ -57,7 +50,7 @@ def list_webhooks(project_id: uuid.UUID):
 def get_webhook(project_id: uuid.UUID, webhook_id: uuid.UUID):
     """Get details of a specific inbound webhook configuration."""
     try:
-        service = get_service()
+        service = get_service(InboundWebhookService, InboundWebhookRepository)
         response_data = service.get_webhook(
             project_id=project_id, webhook_id=webhook_id
         )
@@ -72,11 +65,11 @@ def get_webhook(project_id: uuid.UUID, webhook_id: uuid.UUID):
 
 
 @inbound_config_bp.put("/<uuid:webhook_id>/")
-def update_webook(project_id: uuid.UUID, webhook_id: uuid.UUID):
+def update_webhook(project_id: uuid.UUID, webhook_id: uuid.UUID):
     """Update active status or rotate secret token."""
     body = request.get_json() or {}
     try:
-        service = get_service()
+        service = get_service(InboundWebhookService, InboundWebhookRepository)
         response_data = service.update_webhook(
             project_id=project_id, webhook_id=webhook_id, raw_data=body
         )
@@ -92,9 +85,9 @@ def update_webook(project_id: uuid.UUID, webhook_id: uuid.UUID):
 
 
 @inbound_config_bp.delete("/<uuid:webhook_id>/")
-def delete_webook(project_id: uuid.UUID, webhook_id: uuid.UUID):
+def delete_webhook(project_id: uuid.UUID, webhook_id: uuid.UUID):
     """Delete an inbound webhook configuration."""
-    service = get_service()
+    service = get_service(InboundWebhookService, InboundWebhookRepository)
     success = service.delete_webhook(
         webhook_id=webhook_id,
         project_id=project_id,

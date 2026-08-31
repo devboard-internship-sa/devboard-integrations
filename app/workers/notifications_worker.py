@@ -9,7 +9,7 @@ from app.infrastructure.redis_client import RedisService
 from app.workers.base_redis_stream_worker import BaseRedisStreamWorker
 
 
-class NotificationtWorker(BaseRedisStreamWorker):
+class NotificationWorker(BaseRedisStreamWorker):
     def __init__(self, redis_service: RedisService):
         super().__init__(redis_service=redis_service)
 
@@ -54,13 +54,13 @@ class NotificationtWorker(BaseRedisStreamWorker):
             actor_id = self._parse_uuid(
                 raw_data.get("actor_id") or raw_data.get("user_id")
             )
-            if actor_id and len(recipient_uuids) > 1:
+            if actor_id:
                 recipient_uuids = [uid for uid in recipient_uuids if uid != actor_id]
 
             # Validate mandatory notification fields
             if not event_type or not recipient_uuids:
-                logger.warning(
-                    f"Skipping notification for message {message_id}: missing event_type or valid recipient(s)"
+                logger.info(
+                    f"Skipping notification for message `{event_type}` (ID: {message_id}) : missing event_type or valid recipient(s)"
                 )
                 self.redis_service.ack(stream_name, group_name, message_id)
                 return
@@ -78,7 +78,7 @@ class NotificationtWorker(BaseRedisStreamWorker):
                 created_notifications = notification_repo.create_many(
                     user_ids=recipient_uuids,
                     event_type=event_type,
-                    title=title,
+                    title=title[:255],
                     body=body,
                     data=payload,
                 )
@@ -106,7 +106,7 @@ if __name__ == "__main__":
     redis_client = redis.Redis(connection_pool=redis_pool)
     redis_service = RedisService(redis_client=redis_client)
 
-    worker = NotificationtWorker(redis_service=redis_service)
+    worker = NotificationWorker(redis_service=redis_service)
 
     logger.info("Starting Notifications Worker CLI...")
     try:

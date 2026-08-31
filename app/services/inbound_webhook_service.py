@@ -138,27 +138,39 @@ class InboundWebhookService:
         raw_body: bytes, secret: str, signature_header: str | None
     ) -> bool:
         """Validates Github HMAC-SHA256 signature"""
-        if not signature_header or not signature_header.startswith("sha256="):
+        if (
+            not signature_header
+            or not signature_header.startswith("sha256=")
+            or not secret
+            or not raw_body
+        ):
             return False
 
-        computed = (
-            "sha256="
-            + hmac.new(secret.encode("utf-8"), raw_body, hashlib.sha256).hexdigest()
-        )
+        signature = signature_header.removeprefix("sha256=").strip().lower()
+        if len(signature) != 64:
+            return False
 
-        return hmac.compare_digest(computed, signature_header)
+        computed = hmac.new(
+            secret.encode("utf-8"), raw_body, hashlib.sha256
+        ).hexdigest()
+        return hmac.compare_digest(computed.lower(), signature)
 
     @staticmethod
     def verify_gitlab_token(token_header: Optional[str], secret: str) -> bool:
-        """Validates GitLab X-Gitlab-Token header using constant-time string comparison."""
+        """Validates GitLab token using fixed-length SHA-256 digests."""
         if not token_header or not secret:
             return False
-        return hmac.compare_digest(token_header.strip(), secret.strip())
+
+        token_header_hash = hashlib.sha256(
+            token_header.strip().encode("utf-8")
+        ).digest()
+        secret_hash = hashlib.sha256(secret.strip().encode("utf-8")).digest()
+        return hmac.compare_digest(token_header_hash, secret_hash)
 
     @staticmethod
     def extract_ticket_contexts(
         payload: Union[GitHubWebhookPayload, GitLabWebhookPayload],
-    ) -> List[str]:
+    ) -> List[TicketContext]:
         """
         Extracts unique ticket keys (e.g. DEV-42) with rich context from Git commits,
         PR/MR title and body/description, and branch refs across both GitHub and GitLab.

@@ -1,3 +1,4 @@
+from datetime import date, datetime
 from typing import Any, Dict, Optional
 
 
@@ -10,8 +11,20 @@ class MessageFormatter:
 
     def format_sprint_started(self, data: Dict[str, Any]) -> Dict[str, str]:
         sprint_name = data.get("sprint_name", "New Sprint")
-        end_date = data.get("end_date", "N/A")
-        end_date = end_date.split("T")[0]
+        raw_end = data.get("end_date")
+
+        try:
+            if isinstance(raw_end, (datetime, date)):
+                end_date = raw_end.strftime("%Y-%m-%d")
+            elif raw_end:
+                end_date = datetime.fromisoformat(
+                    str(raw_end).replace("Z", "+00:00")
+                ).strftime("%Y-%m-%d")
+            else:
+                end_date = "N/A"
+        except (ValueError, TypeError):
+            end_date = str(raw_end).split("T")[0]
+
         b = self.b
 
         return {
