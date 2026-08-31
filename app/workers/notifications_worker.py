@@ -60,7 +60,7 @@ class NotificationWorker(BaseRedisStreamWorker):
             # Validate mandatory notification fields
             if not event_type or not recipient_uuids:
                 logger.info(
-                    f"Skipping notification for message {message_id}: missing event_type or valid recipient(s)"
+                    f"Skipping notification for message `{event_type}` (ID: {message_id}) : missing event_type or valid recipient(s)"
                 )
                 self.redis_service.ack(stream_name, group_name, message_id)
                 return
@@ -78,7 +78,7 @@ class NotificationWorker(BaseRedisStreamWorker):
                 created_notifications = notification_repo.create_many(
                     user_ids=recipient_uuids,
                     event_type=event_type,
-                    title=title,
+                    title=title[:255],
                     body=body,
                     data=payload,
                 )

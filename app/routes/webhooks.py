@@ -16,6 +16,8 @@ from app.services.inbound_webhook_service import InboundWebhookService
 
 webhooks_bp = Blueprint("webhooks", __name__, url_prefix="/api/webhooks")
 
+DEDUPLICATION_TTL_SECONDS = 24 * 60 * 60
+
 
 def _handle_git_webhook(
     provider: WebhookProviderEnum,
@@ -44,19 +46,34 @@ def _handle_git_webhook(
     service = get_service(
         InboundWebhookService, InboundWebhookRepository, with_redis=True
     )
-    active_webhooks = service.repository.get_filtered_webhooks(
-        project_id=project_id, provider=provider, is_active=True
+    active_webhook = service.repository.get_active_webhook(
+        project_id=project_id, provider=provider
     )
 
-    if not active_webhooks:
+    if not active_webhook:
         return jsonify({"error": "No active webhook found"}), HTTPStatus.UNAUTHORIZED
 
-    secret_token = active_webhooks[0].secret_token
+    secret_token = active_webhook.secret_token
     if not auth_validator(service, secret_token):
         return (
             jsonify({"error": "Invalid authentication token/signature"}),
             HTTPStatus.UNAUTHORIZED,
         )
+
+    if delivery_id:
+        dedup_key = f"webhook_delivery:{provider.value}:{project_id}:{delivery_id}"
+
+        is_new = service.redis_service.redis_client.set(
+            name=dedup_key,
+            value="1",
+            nx=True,
+            ex=DEDUPLICATION_TTL_SECONDS,
+        )
+        if not is_new:
+            return (
+                jsonify({"message": "Duplicate delivery ignored"}),
+                HTTPStatus.OK,
+            )
 
     if event_type.lower() in ("ping", "test"):
         return jsonify({"message": "pong"}), HTTPStatus.OK
@@ -106,6 +123,7 @@ def handle_github_webhooks():
 def handle_gitlab_webhooks():
     """Ingest GitLab webhook events."""
     token_header = request.headers.get("X-Gitlab-Token")
+    delivery_id = request.headers.get("X-Gitlab-Event-UUID")
 
     return _handle_git_webhook(
         provider=WebhookProviderEnum.GITLAB,
@@ -114,5 +132,5 @@ def handle_gitlab_webhooks():
             token_header, secret
         ),
         event_type=request.headers.get("X-Gitlab-Event", "Push Hook"),
-        delivery_id=None,
+        delivery_id=delivery_id,
     )

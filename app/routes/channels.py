@@ -8,6 +8,7 @@ from app.config.dependencies import get_service
 from app.config.internal import verify_internal_service_key
 from app.database.repositories.channel_repository import ChannelConfigRepository
 from app.services.channel_service import ChannelConfigService
+from app.utils.parse_bool_param import parse_bool_param
 
 channels_bp = Blueprint("channels", __name__, url_prefix="/api/channels")
 channels_bp.before_request(verify_internal_service_key)
@@ -33,9 +34,11 @@ def list_channels():
         return jsonify({"error": str(err)}), HTTPStatus.BAD_REQUEST
 
     raw_is_active = request.args.get("is_active")
-    is_active = None
-    if raw_is_active is not None:
-        is_active = raw_is_active.strip().lower() in ("true", "1")
+
+    try:
+        is_active = parse_bool_param(raw_is_active)
+    except ValueError as err:
+        return jsonify({"error": str(err)}), HTTPStatus.BAD_REQUEST
 
     service = get_service(ChannelConfigService, ChannelConfigRepository)
     response_data = service.list_channels_by_project(

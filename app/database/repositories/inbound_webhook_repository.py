@@ -33,6 +33,17 @@ class InboundWebhookRepository:
             query = query.where(InboundWebhook.is_active.is_(is_active))
         return list(self.db.execute(query).scalars().all())
 
+    def get_active_webhook(
+        self, project_id: uuid.UUID, provider: WebhookProviderEnum
+    ) -> Optional[InboundWebhook]:
+        """Fetches the single active webhook configuration for a given project and provider."""
+        query = select(InboundWebhook).where(
+            InboundWebhook.project_id == project_id,
+            InboundWebhook.provider == provider,
+            InboundWebhook.is_active.is_(True),
+        )
+        return self.db.execute(query).scalar_one_or_none()
+
     def create(
         self,
         project_id: uuid.UUID,

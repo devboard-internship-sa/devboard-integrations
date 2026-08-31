@@ -1,6 +1,5 @@
 import uuid
 from http import HTTPStatus
-from typing import Optional
 
 from flask import Blueprint, jsonify, request
 from pydantic import ValidationError
@@ -9,28 +8,21 @@ from app.config.dependencies import get_service
 from app.config.internal import verify_internal_service_key
 from app.database.repositories.notification_repository import NotificationRepository
 from app.services.notification_service import NotificationService
+from app.utils.parse_bool_param import parse_bool_param
 
 notifications_bp = Blueprint("notifications", __name__, url_prefix="/api/users")
 notifications_bp.before_request(verify_internal_service_key)
-
-
-def parse_bool_param(val: Optional[str]) -> Optional[bool]:
-    """Safely parses string boolean query parameters."""
-    if val is None or val.strip() == "":
-        return None
-    normalized = val.strip().lower()
-    if normalized in ("true", "1", "yes", "t"):
-        return True
-    if normalized in ("false", "0", "no", "f"):
-        return False
-    return None
 
 
 @notifications_bp.get("/<uuid:user_id>/notifications/")
 def get_user_notifications(user_id: uuid.UUID):
     """Retrieve user notifications with optional is_read filtering."""
     raw_is_read = request.args.get("is_read")
-    is_read = parse_bool_param(raw_is_read)
+
+    try:
+        is_read = parse_bool_param(raw_is_read)
+    except ValueError as err:
+        return jsonify({"error": str(err)}), HTTPStatus.BAD_REQUEST
 
     try:
         service = get_service(NotificationService, NotificationRepository)
