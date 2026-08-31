@@ -40,6 +40,6 @@ class StreamEventPayload(BaseModel):
 
 
 class LogsResponse(StreamEventPayload):
-    status: EventStatusEnum
+    status: str
     error_message: Optional[str] = None
     created_at: datetime

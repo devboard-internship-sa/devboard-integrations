@@ -36,17 +36,9 @@ class ChannelConfigService:
         """Validates payload, creates channel, and returns serialized response."""
         payload = ChannelConfigCreate.model_validate(raw_data)
 
-        channel = ChannelConfig(
-            project_id=payload.project_id,
-            team_id=payload.team_id,
-            provider=payload.provider,
-            name=payload.name,
-            webhook_url=payload.webhook_url,
-            config=payload.config,
-            events=payload.events,
-            is_active=payload.is_active,
-        )
+        channel_data = payload.model_dump(mode="json")
 
+        channel = ChannelConfig(**channel_data)
         created = self.repository.create(channel)
 
         return ChannelConfigResponse.model_validate(created).model_dump(mode="json")
@@ -60,7 +52,7 @@ class ChannelConfigService:
             return None
 
         payload = ChannelConfigUpdate.model_validate(raw_data)
-        update_dict = payload.model_dump(exclude_unset=True)
+        update_dict = payload.model_dump(mode="json", exclude_unset=True)
         updated = self.repository.update(channel=channel, update_data=update_dict)
 
         return ChannelConfigResponse.model_validate(updated).model_dump(mode="json")

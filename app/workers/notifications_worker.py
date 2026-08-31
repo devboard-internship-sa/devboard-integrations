@@ -54,7 +54,7 @@ class NotificationWorker(BaseRedisStreamWorker):
             actor_id = self._parse_uuid(
                 raw_data.get("actor_id") or raw_data.get("user_id")
             )
-            if actor_id and len(recipient_uuids) > 1:
+            if actor_id:
                 recipient_uuids = [uid for uid in recipient_uuids if uid != actor_id]
 
             # Validate mandatory notification fields

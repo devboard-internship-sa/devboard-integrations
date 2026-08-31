@@ -70,8 +70,8 @@ class NotificationDispatcher:
         self, webhook_url: str, payload: Dict[str, str], max_retries: Optional[int] = 3
     ) -> bool:
         """
-        Delivers payload to webhook without blocking time.sleep() calls to prevent
-        stalling the worker consumer loop during network drops or provider outages.
+        Delivers payload to webhook with jittered retries for timeouts, 5xx, and 429.
+        Non-retryable 4xx client errors abort immediately.
         """
         safe_url = sanitize_webhook_url(webhook_url)
 
@@ -84,10 +84,30 @@ class NotificationDispatcher:
                     response = client.post(webhook_url, json=payload)
                     response.raise_for_status()
                     return True
-                except httpx.HTTPError as err:
+
+                except httpx.HTTPStatusError as err:
+                    code = err.response.status_code
+                    if 400 <= code < 500 and code != 429:
+                        logger.error(
+                            f"Permanent client error ({code}) delivering webhook to {safe_url}: {err}"
+                        )
+                    else:
+                        logger.warning(
+                            f"Transient error ({code}) delivering webhook to {safe_url}: {err}"
+                        )
+                    return False
+
+                except (httpx.TimeoutException, httpx.NetworkError) as err:
                     logger.warning(
-                        f"Webhook delivery attempt {attempt}/{max_retries} failed for {safe_url}: {err}"
+                        f"Transient network/timeout error delivering webhook to {safe_url}: {err}"
                     )
+                    return False
+
+                except httpx.HTTPError as err:
+                    logger.error(
+                        f"Unexpected HTTP error delivering webhook to {safe_url}: {err}"
+                    )
+                    return False
 
         logger.error(
             f"Webhook delivery failed permanently to {safe_url} after {max_retries} attempts."

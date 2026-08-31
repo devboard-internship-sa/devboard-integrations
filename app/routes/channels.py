@@ -17,11 +17,11 @@ def _get_project_id_from_request() -> uuid.UUID:
     """Helper to extract and validate project_id from query parameters."""
     project_id = request.args.get("project_id")
     if not project_id:
-        return (
-            jsonify({"error": "Query param 'project_id' is required"}),
-            HTTPStatus.BAD_REQUEST,
-        )
-    return uuid.UUID(project_id)
+        raise ValueError("Query param 'project_id' is required")
+    try:
+        return uuid.UUID(project_id)
+    except (ValueError, TypeError):
+        raise ValueError("Invalid project_id UUID format")
 
 
 @channels_bp.get("/")
@@ -29,22 +29,19 @@ def list_channels():
     """Lists notification channels for a project, optionally filtered by is_active."""
     try:
         project_id = _get_project_id_from_request()
+    except ValueError as err:
+        return jsonify({"error": str(err)}), HTTPStatus.BAD_REQUEST
 
-        raw_is_active = request.args.get("is_active")
-        is_active = None
-        if raw_is_active is not None:
-            is_active = raw_is_active.strip().lower() in ("true", "1")
+    raw_is_active = request.args.get("is_active")
+    is_active = None
+    if raw_is_active is not None:
+        is_active = raw_is_active.strip().lower() in ("true", "1")
 
-        service = get_service(ChannelConfigService, ChannelConfigRepository)
-        response_data = service.list_channels_by_project(
-            project_id=project_id, is_active=is_active
-        )
-        return jsonify(response_data), HTTPStatus.OK
-    except ValueError:
-        return (
-            jsonify({"error": "Invalid project_id UUID format"}),
-            HTTPStatus.BAD_REQUEST,
-        )
+    service = get_service(ChannelConfigService, ChannelConfigRepository)
+    response_data = service.list_channels_by_project(
+        project_id=project_id, is_active=is_active
+    )
+    return jsonify(response_data), HTTPStatus.OK
 
 
 @channels_bp.post("/")
@@ -70,7 +67,7 @@ def update_channel(channel_id: uuid.UUID):
     """Updates channel configuration with tenant ownership verification."""
     try:
         project_id = _get_project_id_from_request()
-    except (ValueError, TypeError) as err:
+    except ValueError as err:
         return jsonify({"error": str(err)}), HTTPStatus.BAD_REQUEST
 
     body = request.get_json(silent=True)
@@ -98,7 +95,7 @@ def delete_channel(channel_id: uuid.UUID):
     """Removes a channel configuration with tenant ownership verification."""
     try:
         project_id = _get_project_id_from_request()
-    except (ValueError, TypeError) as err:
+    except ValueError as err:
         return jsonify({"error": str(err)}), HTTPStatus.BAD_REQUEST
 
     service = get_service(ChannelConfigService, ChannelConfigRepository)

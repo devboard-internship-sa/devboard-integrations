@@ -2,7 +2,7 @@ import enum
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, DateTime, Enum, String
+from sqlalchemy import Boolean, DateTime, Enum, Index, String
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -22,7 +22,7 @@ class InboundWebhook(Base):
     )
 
     project_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), nullable=True, index=True
+        UUID(as_uuid=True), nullable=False, index=True
     )
 
     provider: Mapped[WebhookProviderEnum] = mapped_column(
@@ -36,4 +36,14 @@ class InboundWebhook(Base):
         DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),
         nullable=False,
+    )
+
+    __table_args__ = (
+        Index(
+            "uq_inbound_webhooks_project_provider_active",
+            "project_id",
+            "provider",
+            unique=True,
+            postgresql_where=(is_active.is_(True)),
+        ),
     )

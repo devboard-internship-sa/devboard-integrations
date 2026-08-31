@@ -38,12 +38,6 @@ def get_user_notifications(user_id: uuid.UUID):
             user_id=user_id, is_read=is_read
         )
 
-        if response_data is None:
-            return (
-                jsonify({"error": f"No notifications found for user {user_id}"}),
-                HTTPStatus.NOT_FOUND,
-            )
-
         return jsonify(response_data), HTTPStatus.OK
 
     except ValidationError as err:
