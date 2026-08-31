@@ -1,14 +1,23 @@
+import re
 from typing import Optional
 from urllib.parse import urlsplit
 
 ALLOWED_DISCORD_HOSTS = {"discord.com"}
 ALLOWED_SLACK_HOSTS = {"hooks.slack.com"}
 
+# Discord webhooks: /api/webhooks/<snowflake_id>/<webhook_token>
+DISCORD_PATH_REGEX = re.compile(r"^/api/webhooks/\d{17,20}/[A-Za-z0-9_-]+$")
+
+# Slack incoming webhooks: /services/T<team_id>/B<bot_or_app_id>/<token>
+SLACK_PATH_REGEX = re.compile(
+    r"^/services/T[A-Z0-9]{8,12}/B[A-Z0-9]{8,12}/[A-Za-z0-9]{24}$"
+)
+
 
 def validate_trusted_webhook_url(url: Optional[str]) -> Optional[str]:
     """
-    Validates that the webhook URL belongs strictly to trusted Discord or Slack endpoints.
-    Blocks private IP ranges, localhost, credentials in URL, and non-HTTPS schemes.
+    Validates that the webhook URL belongs strictly to allowlisted Discord or Slack endpoints.
+    Enforces HTTPS scheme, disallows embedded credentials/ports, and validates exact path structure.
     """
     if url is None:
         return url
@@ -28,6 +37,9 @@ def validate_trusted_webhook_url(url: Optional[str]) -> Optional[str]:
     if parsed.username or parsed.password:
         raise ValueError("Webhook URL must not contain embedded user credentials.")
 
+    if parsed.port and parsed.port != 443:
+        raise ValueError("Webhook URL must not specify custom non-HTTPS ports.")
+
     host = (parsed.hostname or "").lower()
     if not host:
         raise ValueError("Webhook URL must contain a valid hostname.")
@@ -35,16 +47,16 @@ def validate_trusted_webhook_url(url: Optional[str]) -> Optional[str]:
     path = parsed.path.rstrip("/")
 
     if host in ALLOWED_DISCORD_HOSTS:
-        if not path.startswith("/api/webhooks/"):
+        if not DISCORD_PATH_REGEX.match(path):
             raise ValueError(
-                "Discord webhook URL must follow the format 'https://discord.com/api/webhooks/<id>/<token>'."
+                "Discord webhook URL must follow the format 'https://discord.com/api/webhooks/<snowflake_id>/<token>'."
             )
         return url_str
 
     if host in ALLOWED_SLACK_HOSTS:
-        if not path.startswith("/services/"):
+        if not SLACK_PATH_REGEX.match(path):
             raise ValueError(
-                "Slack webhook URL must follow the format 'https://hooks.slack.com/services/...'"
+                "Slack webhook URL must follow the format 'https://hooks.slack.com/services/T.../B.../...'"
             )
         return url_str
 

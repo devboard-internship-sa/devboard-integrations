@@ -57,7 +57,7 @@ class EventWorker(BaseRedisStreamWorker):
                 self.redis_service.ack(stream_name, group_name, message_id)
                 return
 
-            # Validate missign mandatory fields
+            # Validate missing mandatory fields
             if not event_type or not project_id:
                 logger.warning(
                     f"Skipping malformed message (ID: {message_id}): missing event_type or project_id"

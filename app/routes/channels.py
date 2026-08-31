@@ -4,19 +4,13 @@ from http import HTTPStatus
 from flask import Blueprint, jsonify, request
 from pydantic import ValidationError
 
+from app.config.dependencies import get_service
 from app.config.internal import verify_internal_service_key
-from app.database.connection import get_db_session
 from app.database.repositories.channel_repository import ChannelConfigRepository
 from app.services.channel_service import ChannelConfigService
 
 channels_bp = Blueprint("channels", __name__, url_prefix="/api/channels")
 channels_bp.before_request(verify_internal_service_key)
-
-
-def get_service() -> ChannelConfigService:
-    session = get_db_session()
-    repo = ChannelConfigRepository(db=session)
-    return ChannelConfigService(repository=repo)
 
 
 def _get_project_id_from_request() -> uuid.UUID:
@@ -32,11 +26,19 @@ def _get_project_id_from_request() -> uuid.UUID:
 
 @channels_bp.get("/")
 def list_channels():
-    """Lists all active notification channels for a project."""
+    """Lists notification channels for a project, optionally filtered by is_active."""
     try:
         project_id = _get_project_id_from_request()
-        service = get_service()
-        response_data = service.list_channels_by_project(project_id=project_id)
+
+        raw_is_active = request.args.get("is_active")
+        is_active = None
+        if raw_is_active is not None:
+            is_active = raw_is_active.strip().lower() in ("true", "1")
+
+        service = get_service(ChannelConfigService, ChannelConfigRepository)
+        response_data = service.list_channels_by_project(
+            project_id=project_id, is_active=is_active
+        )
         return jsonify(response_data), HTTPStatus.OK
     except ValueError:
         return (
@@ -56,7 +58,7 @@ def create_channel():
         )
 
     try:
-        service = get_service()
+        service = get_service(ChannelConfigService, ChannelConfigRepository)
         response_data = service.create_channel(body)
         return jsonify(response_data), HTTPStatus.CREATED
     except ValidationError as err:
@@ -79,7 +81,7 @@ def update_channel(channel_id: uuid.UUID):
         )
 
     try:
-        service = get_service()
+        service = get_service(ChannelConfigService, ChannelConfigRepository)
         response_data = service.update_channel(
             channel_id=channel_id, project_id=project_id, raw_data=body
         )
@@ -99,7 +101,7 @@ def delete_channel(channel_id: uuid.UUID):
     except (ValueError, TypeError) as err:
         return jsonify({"error": str(err)}), HTTPStatus.BAD_REQUEST
 
-    service = get_service()
+    service = get_service(ChannelConfigService, ChannelConfigRepository)
     deleted = service.delete_channel(
         channel_id=channel_id,
         project_id=project_id,

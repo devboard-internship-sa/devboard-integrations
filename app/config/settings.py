@@ -1,6 +1,8 @@
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.config.logging import logger
+
 
 class Settings(BaseSettings):
     INTERNAL_SERVICE_SECRET: SecretStr = Field(..., min_length=32)
@@ -9,7 +11,7 @@ class Settings(BaseSettings):
     REDIS_URL: str
     SQL_ECHO: bool = Field(default=False)
 
-    DEVBOARD_INTEGRATIONS_URL: str 
+    DEVBOARD_INTEGRATIONS_URL: str
 
     # --- STREAM NAME ---
     STREAM_EVENTS_CORE: str = "stream:events:core"
@@ -27,5 +29,5 @@ class Settings(BaseSettings):
 try:
     settings = Settings()
 except Exception as e:
-    print(e)
+    logger.exception(e)
     raise SystemExit(1)

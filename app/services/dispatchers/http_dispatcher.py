@@ -75,7 +75,7 @@ class NotificationDispatcher:
         """
         safe_url = sanitize_webhook_url(webhook_url)
 
-        with httpx.Client(timeout=5.0) as client:
+        with httpx.Client(follow_redirects=False, timeout=5.0) as client:
             for attempt in range(1, max_retries + 1):
                 try:
                     logger.info(

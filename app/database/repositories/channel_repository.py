@@ -50,17 +50,17 @@ class ChannelConfigRepository:
     def list_by_project(
         self,
         project_id: uuid.UUID | str,
-        is_active: bool = True,
+        is_active: Optional[bool] = None,
         event_type: Optional[str] = None,
     ) -> List[ChannelConfig]:
         """
         Lists channels configured for a project. If event_type is provided, matches
         channels subscribed to that event or channels with no filter.
         """
-        queryset = select(ChannelConfig).where(
-            ChannelConfig.project_id == project_id,
-            ChannelConfig.is_active.is_(is_active),
-        )
+        queryset = select(ChannelConfig).where(ChannelConfig.project_id == project_id)
+
+        if is_active is not None:
+            queryset = queryset.where(ChannelConfig.is_active.is_(is_active))
 
         if event_type:
             queryset = queryset.where(
@@ -69,6 +69,6 @@ class ChannelConfigRepository:
                     ChannelConfig.events.contains([event_type]),
                 )
             )
-        channels = self.db.execute(queryset).scalars().all()
 
+        channels = self.db.execute(queryset).scalars().all()
         return list(channels)

@@ -158,7 +158,7 @@ class InboundWebhookService:
     @staticmethod
     def extract_ticket_contexts(
         payload: Union[GitHubWebhookPayload, GitLabWebhookPayload],
-    ) -> List[str]:
+    ) -> List[TicketContext]:
         """
         Extracts unique ticket keys (e.g. DEV-42) with rich context from Git commits,
         PR/MR title and body/description, and branch refs across both GitHub and GitLab.

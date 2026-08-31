@@ -17,9 +17,9 @@ class ChannelConfigService:
         self.repository = repository
 
     def list_channels_by_project(
-        self, project_id: str, is_active: bool = True
+        self, project_id: str, is_active: Optional[bool] = None
     ) -> List[Dict[str, Any]]:
-        """Fetches records and returns serialized list."""
+        """Fetches records (optionally filtered by active status) and returns serialized list."""
         channels = self.repository.list_by_project(
             project_id=project_id, is_active=is_active
         )

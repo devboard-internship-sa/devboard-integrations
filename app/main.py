@@ -47,8 +47,8 @@ def create_app():
             return auth_error
 
         services_status = {
-            "database": "unknown",
-            "redis": "unknown",
+            "database": "unhealthy",
+            "redis": "unhealthy",
         }
         is_healthy = True
 
@@ -56,19 +56,20 @@ def create_app():
             db_session.execute(text("SELECT 1"))
             services_status["database"] = "healthy"
         except Exception as err:
-            logger.error(f"Health check: PostgreSQL unreachable: {err}")
-            services_status["database"] = f"unhealthy: {str(err)}"
+            logger.error(f"Health check: PostgreSQL unreachable: {err}", exc_info=True)
+            services_status["database"] = "unhealthy"
             is_healthy = False
 
         try:
             if app.redis_client.ping():
                 services_status["redis"] = "healthy"
             else:
-                services_status["redis"] = "unhealthy: ping returned False"
+                logger.error("Health check: Redis ping returned False")
+                services_status["redis"] = "unhealthy"
                 is_healthy = False
         except Exception as err:
-            logger.error(f"Health check: Redis unreachable: {err}")
-            services_status["redis"] = f"unhealthy: {str(err)}"
+            logger.error(f"Health check: Redis unreachable: {err}", exc_info=True)
+            services_status["redis"] = "unhealthy"
             is_healthy = False
 
         response_payload = {
