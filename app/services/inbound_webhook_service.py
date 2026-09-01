@@ -107,6 +107,10 @@ class InboundWebhookService:
         """Delete a webhook config."""
         return self.repository.delete(project_id=project_id, webhook_id=webhook_id)
 
+    def delete_all_webhooks_by_project_ids(self, project_ids: List[uuid.UUID]) -> bool:
+        """Delete all webhook config for the specific project."""
+        return self.repository.delete_by_project_ids(project_ids)
+
     def update_webhook(
         self, project_id: uuid.UUID, webhook_id: uuid.UUID, raw_data: Dict[str, Any]
     ) -> Optional[Dict[str, Any]]:

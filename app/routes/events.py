@@ -16,7 +16,7 @@ events_bp = Blueprint("events", __name__, url_prefix="/api")
 events_bp.before_request(verify_internal_service_key)
 
 
-@events_bp.post("/events/")
+@events_bp.post("/events")
 def publish_event():
     """Ingests an event, records audit log and pushes to Redis stream"""
     body = request.get_json()

@@ -12,7 +12,7 @@ logs_bp = Blueprint("logs", __name__, url_prefix="/api/logs")
 logs_bp.before_request(verify_internal_service_key)
 
 
-@logs_bp.get("/")
+@logs_bp.get("")
 def list_logs():
     """List audit logs with optional filtering by project_id or event_type."""
     project_id = request.args.get("project_id", None)
@@ -31,7 +31,7 @@ def list_logs():
         )
 
 
-@logs_bp.get("/<uuid:log_id>/")
+@logs_bp.get("/<uuid:log_id>")
 def get_log(log_id: uuid.UUID):
     """Fetches raw event details and failure tracebacks."""
     service = get_service(EventAuditLogService, EventAuditLogRepository)

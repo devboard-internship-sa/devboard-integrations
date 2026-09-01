@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import List, Optional
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.database.models import InboundWebhook, WebhookProviderEnum
@@ -89,3 +89,12 @@ class InboundWebhookRepository:
         self.db.delete(webhook)
         self.db.commit()
         return True
+
+    def delete_by_project_ids(self, project_ids: List[uuid.UUID]) -> int:
+        """Bulk delete inbound webhooks belonging to any of the provided project IDs."""
+        if not project_ids:
+            return 0
+        query = delete(InboundWebhook).where(InboundWebhook.project_id.in_(project_ids))
+        result = self.db.execute(query)
+        self.db.commit()
+        return result.rowcount

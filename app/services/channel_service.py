@@ -69,3 +69,7 @@ class ChannelConfigService:
             return False
 
         return self.repository.delete(channel_id=channel_id)
+
+    def delete_all_channels_by_project_ids(self, project_ids: List[uuid.UUID]) -> bool:
+        """Delete all channel config for the specific project."""
+        return self.repository.delete_by_project_ids(project_ids)
