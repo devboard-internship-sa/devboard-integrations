@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.database.event_type_enum import EventTypeEnum
 from app.database.models import ProviderEnum
-from app.utils import sanitize_webhook_url
+from app.utils.sanitize_webhook_url import sanitize_webhook_url
 from app.utils.validate_trusted_webhook_url import validate_trusted_webhook_url
 
 
@@ -18,15 +18,14 @@ class ChannelConfigBase(BaseModel):
     events: List[EventTypeEnum] = Field(default_factory=list)
     is_active: bool = Field(default=True)
 
+
+class ChannelConfigCreate(ChannelConfigBase):
+    team_id: Optional[uuid.UUID] = None
+
     @field_validator("webhook_url", mode="before")
     @classmethod
     def check_webhook_url(cls, v: Optional[str]) -> Optional[str]:
         return validate_trusted_webhook_url(v)
-
-
-class ChannelConfigCreate(ChannelConfigBase):
-    project_id: uuid.UUID
-    team_id: Optional[uuid.UUID] = None
 
 
 class ChannelConfigUpdate(BaseModel):

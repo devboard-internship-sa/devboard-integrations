@@ -32,15 +32,16 @@ class ChannelConfigService:
     def get_channel(self, channel_id: uuid.UUID) -> Optional[ChannelConfig]:
         return self.repository.get_by_id(channel_id=channel_id)
 
-    def create_channel(self, raw_data: Dict[str, Any]) -> Dict[str, Any]:
-        """Validates payload, creates channel, and returns serialized response."""
+    def create_channel(
+        self, project_id: uuid.UUID, raw_data: Dict[str, Any]
+    ) -> Dict[str, Any]:
+        """Validates payload, creates channel with path-scoped project_id, and returns response."""
         payload = ChannelConfigCreate.model_validate(raw_data)
 
-        channel_data = payload.model_dump(mode="json")
+        channel_data = payload.model_dump()
+        channel = ChannelConfig(project_id=project_id, **channel_data)
 
-        channel = ChannelConfig(**channel_data)
         created = self.repository.create(channel)
-
         return ChannelConfigResponse.model_validate(created).model_dump(mode="json")
 
     def update_channel(
@@ -68,3 +69,7 @@ class ChannelConfigService:
             return False
 
         return self.repository.delete(channel_id=channel_id)
+
+    def delete_all_channels_by_project_ids(self, project_ids: List[uuid.UUID]) -> bool:
+        """Delete all channel config for the specific project."""
+        return self.repository.delete_by_project_ids(project_ids)

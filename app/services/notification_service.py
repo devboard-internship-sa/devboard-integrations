@@ -54,3 +54,7 @@ class NotificationService:
     ) -> bool:
         """Deletes a notification. Returns False if not found or unauthorized."""
         return self.repository.delete(notification_id=notification_id, user_id=user_id)
+
+    def delete_all_user_notifications(self, user_id: uuid.UUID) -> bool:
+        """Deletes all notifications for the given user."""
+        return self.repository.delete_all_by_user_id(user_id=user_id) > 0

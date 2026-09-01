@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from app.database.models import Notification
@@ -27,7 +27,7 @@ class NotificationRepository:
         """Check if at least one notification exists for the user."""
         query = select(Notification.id).where(Notification.user_id == user_id).limit(1)
         return self.db.execute(query).first() is not None
-    
+
     def create(
         self,
         user_id: uuid.UUID,
@@ -99,6 +99,13 @@ class NotificationRepository:
         self.db.delete(notification)
         self.db.commit()
         return True
+
+    def delete_all_by_user_id(self, user_id: uuid.UUID) -> int:
+        """Bulk delete all notifications belonging to a specific user"""
+        query = delete(Notification).where(Notification.user_id == user_id)
+        result = self.db.execute(query)
+        self.db.commit()
+        return result.rowcount
 
     def mark_read(
         self, notification_id: uuid.UUID, user_id: uuid.UUID

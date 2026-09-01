@@ -1,3 +1,4 @@
+import json
 import uuid
 from http import HTTPStatus
 
@@ -14,7 +15,7 @@ notifications_bp = Blueprint("notifications", __name__, url_prefix="/api/users")
 notifications_bp.before_request(verify_internal_service_key)
 
 
-@notifications_bp.get("/<uuid:user_id>/notifications/")
+@notifications_bp.get("/<uuid:user_id>/notifications")
 def get_user_notifications(user_id: uuid.UUID):
     """Retrieve user notifications with optional is_read filtering."""
     raw_is_read = request.args.get("is_read")
@@ -33,10 +34,21 @@ def get_user_notifications(user_id: uuid.UUID):
         return jsonify(response_data), HTTPStatus.OK
 
     except ValidationError as err:
-        return jsonify({"errors": err.errors()}), HTTPStatus.UNPROCESSABLE_ENTITY
+        return json.loads(err.json()), HTTPStatus.UNPROCESSABLE_ENTITY
 
 
-@notifications_bp.get("/<uuid:user_id>/notifications/unread-count/")
+@notifications_bp.delete("/<uuid:user_id>/notifications")
+def delete_all_user_notifications(user_id: uuid.UUID):
+    """Deletes all notifications for the given user."""
+    try:
+        service = get_service(NotificationService, NotificationRepository)
+        service.delete_all_user_notifications(user_id=user_id)
+        return "", HTTPStatus.NO_CONTENT
+    except ValidationError as err:
+        return json.loads(err.json()), HTTPStatus.UNPROCESSABLE_ENTITY
+
+
+@notifications_bp.get("/<uuid:user_id>/notifications/unread-count")
 def get_user_unread_notifications_count(user_id: uuid.UUID):
     """Fetch the unread notification count for the specified user."""
     try:
@@ -45,10 +57,10 @@ def get_user_unread_notifications_count(user_id: uuid.UUID):
         return jsonify(response_data), HTTPStatus.OK
 
     except ValidationError as err:
-        return jsonify({"errors": err.errors()}), HTTPStatus.UNPROCESSABLE_ENTITY
+        return json.loads(err.json()), HTTPStatus.UNPROCESSABLE_ENTITY
 
 
-@notifications_bp.put("/<uuid:user_id>/notifications/<uuid:notification_id>/read/")
+@notifications_bp.put("/<uuid:user_id>/notifications/<uuid:notification_id>/read")
 def mark_notification_as_read(user_id: uuid.UUID, notification_id: uuid.UUID):
     """Marks an individual notification as read."""
     try:
@@ -70,10 +82,10 @@ def mark_notification_as_read(user_id: uuid.UUID, notification_id: uuid.UUID):
         return jsonify(response_data), HTTPStatus.OK
 
     except ValidationError as err:
-        return jsonify({"errors": err.errors()}), HTTPStatus.UNPROCESSABLE_ENTITY
+        return json.loads(err.json()), HTTPStatus.UNPROCESSABLE_ENTITY
 
 
-@notifications_bp.put("/<uuid:user_id>/notifications/read-all/")
+@notifications_bp.put("/<uuid:user_id>/notifications/read-all")
 def mark_all_notifications_as_read(user_id: uuid.UUID):
     """Marks all unread notifications as read for a user in bulk."""
     try:
@@ -82,10 +94,10 @@ def mark_all_notifications_as_read(user_id: uuid.UUID):
         return jsonify(response_data), HTTPStatus.OK
 
     except ValidationError as err:
-        return jsonify({"errors": err.errors()}), HTTPStatus.UNPROCESSABLE_ENTITY
+        return json.loads(err.json()), HTTPStatus.UNPROCESSABLE_ENTITY
 
 
-@notifications_bp.delete("/<uuid:user_id>/notifications/<uuid:notification_id>/")
+@notifications_bp.delete("/<uuid:user_id>/notifications/<uuid:notification_id>")
 def delete_notification(user_id: uuid.UUID, notification_id: uuid.UUID):
     """Delete a user notification by ID."""
     try:
@@ -107,4 +119,4 @@ def delete_notification(user_id: uuid.UUID, notification_id: uuid.UUID):
         return "", HTTPStatus.NO_CONTENT
 
     except ValidationError as err:
-        return jsonify({"errors": err.errors()}), HTTPStatus.UNPROCESSABLE_ENTITY
+        return json.loads(err.json()), HTTPStatus.UNPROCESSABLE_ENTITY

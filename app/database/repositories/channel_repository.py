@@ -1,7 +1,7 @@
 import uuid
 from typing import Any, Dict, List, Optional
 
-from sqlalchemy import or_, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
 from app.database.models import ChannelConfig
@@ -46,6 +46,15 @@ class ChannelConfigRepository:
         self.db.delete(channel)
         self.db.commit()
         return True
+
+    def delete_by_project_ids(self, project_ids: List[uuid.UUID]) -> int:
+        """Bulk delete channels belonging to any of the provided project IDs."""
+        if not project_ids:
+            return 0
+        query = delete(ChannelConfig).where(ChannelConfig.project_id.in_(project_ids))
+        result = self.db.execute(query)
+        self.db.commit()
+        return result.rowcount
 
     def list_by_project(
         self,

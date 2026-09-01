@@ -1,3 +1,4 @@
+import json
 import uuid
 from http import HTTPStatus
 
@@ -19,7 +20,7 @@ inbound_config_bp = Blueprint(
 inbound_config_bp.before_request(verify_internal_service_key)
 
 
-@inbound_config_bp.post("/")
+@inbound_config_bp.post("")
 def create_webhook(project_id: uuid.UUID):
     """Create a new inbound webhook integration and generate a secret token."""
     body = request.get_json() or {}
@@ -29,13 +30,13 @@ def create_webhook(project_id: uuid.UUID):
         return jsonify(response_data), HTTPStatus.CREATED
 
     except ValidationError as err:
-        return jsonify({"errors": err.errors()}), HTTPStatus.UNPROCESSABLE_ENTITY
+        return json.loads(err.json()), HTTPStatus.UNPROCESSABLE_ENTITY
 
     except ValueError as err:
         return jsonify({"error": str(err)}), HTTPStatus.CONFLICT
 
 
-@inbound_config_bp.get("/")
+@inbound_config_bp.get("")
 def list_webhooks(project_id: uuid.UUID):
     """List all inbound webhook configurations for a project."""
     try:
@@ -43,10 +44,10 @@ def list_webhooks(project_id: uuid.UUID):
         response_data = service.list_project_webhooks(project_id=project_id)
         return jsonify(response_data), HTTPStatus.OK
     except ValidationError as err:
-        return jsonify({"errors": err.errors()}), HTTPStatus.UNPROCESSABLE_ENTITY
+        return json.loads(err.json()), HTTPStatus.UNPROCESSABLE_ENTITY
 
 
-@inbound_config_bp.get("/<uuid:webhook_id>/")
+@inbound_config_bp.get("/<uuid:webhook_id>")
 def get_webhook(project_id: uuid.UUID, webhook_id: uuid.UUID):
     """Get details of a specific inbound webhook configuration."""
     try:
@@ -61,10 +62,10 @@ def get_webhook(project_id: uuid.UUID, webhook_id: uuid.UUID):
 
         return jsonify(response_data), HTTPStatus.OK
     except ValidationError as err:
-        return jsonify({"errors": err.errors()}), HTTPStatus.UNPROCESSABLE_ENTITY
+        return json.loads(err.json()), HTTPStatus.UNPROCESSABLE_ENTITY
 
 
-@inbound_config_bp.put("/<uuid:webhook_id>/")
+@inbound_config_bp.put("/<uuid:webhook_id>")
 def update_webhook(project_id: uuid.UUID, webhook_id: uuid.UUID):
     """Update active status or rotate secret token."""
     body = request.get_json() or {}
@@ -81,10 +82,10 @@ def update_webhook(project_id: uuid.UUID, webhook_id: uuid.UUID):
         return jsonify(response_data), HTTPStatus.OK
 
     except ValidationError as err:
-        return jsonify({"errors": err.errors()}), HTTPStatus.UNPROCESSABLE_ENTITY
+        return json.loads(err.json()), HTTPStatus.UNPROCESSABLE_ENTITY
 
 
-@inbound_config_bp.delete("/<uuid:webhook_id>/")
+@inbound_config_bp.delete("/<uuid:webhook_id>")
 def delete_webhook(project_id: uuid.UUID, webhook_id: uuid.UUID):
     """Delete an inbound webhook configuration."""
     service = get_service(InboundWebhookService, InboundWebhookRepository)
