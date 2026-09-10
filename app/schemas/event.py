@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
 from app.database.event_type_enum import EventTypeEnum
 from app.database.models import EventSourceEnum, EventStatusEnum
@@ -11,7 +11,10 @@ from app.database.models import EventSourceEnum, EventStatusEnum
 class EventIngestRequest(BaseModel):
     event_type: EventTypeEnum = Field(..., min_length=6, max_length=100)
     project_id: Optional[uuid.UUID] = None
-    user_id: Optional[uuid.UUID] = Field(default=None, validation_alias="actor_id")
+    user_id: Optional[uuid.UUID] = Field(
+        default=None,
+        validation_alias=AliasChoices("user_id", "actor_id"),
+    )
     recipient_ids: Optional[List[uuid.UUID]] = Field(default_factory=list)
     source: EventSourceEnum = Field(default=EventSourceEnum.CORE)
     payload: Dict[str, Any] = Field(default_factory=dict)
