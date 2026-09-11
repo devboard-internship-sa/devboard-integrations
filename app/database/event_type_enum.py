@@ -34,3 +34,11 @@ class EventTypeEnum(str, enum.Enum):
     GITHUB_PULL_REQUEST = "github.pull_request"
     GITLAB_PUSH = "gitlab.push"
     GITLAB_MERGE_REQUEST = "gitlab.merge_request"
+
+
+class ChannelEventTypeEnum(str, enum.Enum):
+    """Event types supported for Slack and Discord channel notifications."""
+
+    SPRINT_STARTED = "sprint.started"
+    SPRINT_COMPLETED = "sprint.completed"
+    TICKET_ASSIGNED = "ticket.assigned"
