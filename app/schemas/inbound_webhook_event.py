@@ -19,7 +19,7 @@ class TicketContext(BaseModel):
     message: Optional[str] = None  # Commit message, PR title, or branch ref text
     url: Optional[str] = None  # Direct link to commit / PR / MR
     commit_sha: Optional[str] = None  # Short SHA if from commit
-    author: Optional[str] = None
+    timestamp: Optional[datetime] = None
 
     model_config = ConfigDict(extra="ignore")
 
@@ -50,7 +50,8 @@ class GitHubPullRequest(BaseModel):
     title: Optional[str] = None
     body: Optional[str] = None
     html_url: Optional[str] = None
-
+    created_at: Optional[datetime] = None  
+    updated_at: Optional[datetime] = None 
     model_config = ConfigDict(extra="ignore")
 
 
@@ -92,6 +93,8 @@ class GitLabMergeRequestAttributes(BaseModel):
     description: Optional[str] = None
     url: Optional[str] = None
     action: Optional[str] = None  # "open", "update", "close", "merge"
+    created_at: Optional[datetime] = None  # <-- Added
+    updated_at: Optional[datetime] = None
 
     model_config = ConfigDict(extra="ignore")
 

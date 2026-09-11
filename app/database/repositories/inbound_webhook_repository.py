@@ -19,16 +19,19 @@ class InboundWebhookRepository:
 
     def get_filtered_webhooks(
         self,
-        project_id: uuid.UUID,
+        project_id: Optional[uuid.UUID] = None,
+        team_id: Optional[uuid.UUID] = None,
         provider: Optional[WebhookProviderEnum] = None,
         is_active: Optional[bool] = None,
     ) -> List[InboundWebhook]:
         """Fetch webhooks configurations for a specific project with optional filtering."""
-        query = select(InboundWebhook).where(InboundWebhook.project_id == project_id)
-
+        query = select(InboundWebhook)
+        if project_id is not None:
+            query = query.where(InboundWebhook.project_id == project_id)
+        if team_id is not None:
+            query = query.where(InboundWebhook.team_id == team_id)
         if provider is not None:
             query = query.where(InboundWebhook.provider == provider)
-
         if is_active is not None:
             query = query.where(InboundWebhook.is_active.is_(is_active))
         return list(self.db.execute(query).scalars().all())
@@ -49,10 +52,12 @@ class InboundWebhookRepository:
         project_id: uuid.UUID,
         provider: WebhookProviderEnum,
         secret_token: str,
+        team_id: Optional[uuid.UUID] = None,
         is_active: bool = True,
     ) -> InboundWebhook:
         """Create and persist a new inbound webhook configuration."""
         webhook = InboundWebhook(
+            team_id=team_id,
             project_id=project_id,
             provider=provider,
             secret_token=secret_token,

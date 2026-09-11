@@ -10,6 +10,7 @@ from app.database.models import EventSourceEnum, EventStatusEnum
 
 class EventIngestRequest(BaseModel):
     event_type: EventTypeEnum = Field(..., min_length=6, max_length=100)
+    team_id: Optional[uuid.UUID] = None
     project_id: Optional[uuid.UUID] = None
     user_id: Optional[uuid.UUID] = Field(
         default=None,
@@ -33,6 +34,7 @@ class EventIngestResponse(BaseModel):
 class StreamEventPayload(BaseModel):
     id: uuid.UUID
     event_type: EventTypeEnum
+    team_id: Optional[uuid.UUID] = None
     project_id: Optional[uuid.UUID] = None
     actor_id: Optional[uuid.UUID] = None
     recipient_ids: Optional[List[uuid.UUID]] = Field(default_factory=list)

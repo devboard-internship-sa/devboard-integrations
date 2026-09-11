@@ -3,6 +3,7 @@ import hmac
 import re
 import secrets
 import uuid
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Union
 
 from app.config.logging import logger
@@ -66,7 +67,10 @@ class InboundWebhookService:
 
         raw_secret = secrets.token_hex(32)
         webhook = self.repository.create(
-            project_id=project_id, provider=payload.provider, secret_token=raw_secret
+            team_id=payload.team_id,
+            project_id=project_id,
+            provider=payload.provider,
+            secret_token=raw_secret,
         )
 
         response = InboundWebhookResponse.model_validate(webhook)
@@ -200,6 +204,7 @@ class InboundWebhookService:
                             message=commit.message.strip(),
                             url=commit.url,
                             commit_sha=commit.id[:8] if commit.id else None,
+                            timestamp=commit.timestamp,
                         )
                     )
 
@@ -217,6 +222,7 @@ class InboundWebhookService:
                         location=TicketLocationType.PULL_REQUEST,
                         message=pr.title,
                         url=pr.html_url,
+                        timestamp=pr.updated_at or pr.created_at,
                     )
                 )
 
@@ -234,6 +240,7 @@ class InboundWebhookService:
                         location=TicketLocationType.MERGE_REQUEST,
                         message=mr.title,
                         url=mr.url,
+                        timestamp=mr.updated_at or mr.created_at,
                     )
                 )
 
@@ -241,6 +248,7 @@ class InboundWebhookService:
 
     def process_git_event(
         self,
+        team_id: Optional[uuid.UUID],
         project_id: uuid.UUID,
         provider: WebhookProviderEnum,
         event_type_header: str,
@@ -272,9 +280,16 @@ class InboundWebhookService:
         normalized_event_type = f"{provider.value}.{event_name}"
 
         event_id = uuid.uuid4()
+        valid_timestamps = [tc.timestamp for tc in ticket_contexts if tc.timestamp]
+        occurred_at = (
+            max(valid_timestamps).isoformat()
+            if valid_timestamps
+            else datetime.now(timezone.utc).isoformat()
+        )
         event_payload = StreamEventPayload(
             id=event_id,
             event_type=normalized_event_type,
+            team_id=team_id,
             project_id=project_id,
             actor_id=None,
             recipient_ids=[],
@@ -285,6 +300,7 @@ class InboundWebhookService:
                 "ticket_contexts": [
                     tc.model_dump(mode="json") for tc in ticket_contexts
                 ],
+                "created_at": occurred_at,
             },
         )
 

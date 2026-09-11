@@ -85,6 +85,7 @@ def _handle_git_webhook(
         return jsonify({"errors": err.errors()}), HTTPStatus.UNPROCESSABLE_ENTITY
 
     result = service.process_git_event(
+        team_id=active_webhook.team_id,
         project_id=project_id,
         provider=provider,
         event_type_header=event_type,
