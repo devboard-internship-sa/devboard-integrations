@@ -54,6 +54,7 @@ class EventAuditLogService:
         stream_payload = StreamEventPayload(
             id=event_id,
             event_type=data.event_type,
+            team_id=data.team_id,
             project_id=data.project_id,
             actor_id=data.user_id,
             recipient_ids=data.recipient_ids,

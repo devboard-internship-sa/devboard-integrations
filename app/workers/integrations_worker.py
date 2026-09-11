@@ -3,7 +3,7 @@ from typing import Any, Dict
 from app.config.logging import logger
 from app.config.settings import settings
 from app.database.connection import db_session
-from app.database.event_type_enum import EventTypeEnum
+from app.database.event_type_enum import ChannelEventTypeEnum
 from app.database.models.event_audit_log import EventStatusEnum
 from app.database.repositories.channel_repository import ChannelConfigRepository
 from app.database.repositories.event_log_repository import EventAuditLogRepository
@@ -39,11 +39,7 @@ class EventWorker(BaseRedisStreamWorker):
             )
 
             # Ignore event types unsupported by this worker
-            if event_type not in (
-                EventTypeEnum.SPRINT_COMPLETED,
-                EventTypeEnum.SPRINT_STARTED,
-                EventTypeEnum.TICKET_ASSIGNED,
-            ):
+            if event_type not in set(ChannelEventTypeEnum):
                 logger.info(
                     f"Skipping event '{event_type}' (ID: {message_id}) - not handled by integrations worker."
                 )

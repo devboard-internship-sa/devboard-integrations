@@ -4,7 +4,7 @@ from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.database.event_type_enum import EventTypeEnum
+from app.database.event_type_enum import ChannelEventTypeEnum
 from app.database.models import ProviderEnum
 from app.utils.sanitize_webhook_url import sanitize_webhook_url
 from app.utils.validate_trusted_webhook_url import validate_trusted_webhook_url
@@ -15,7 +15,7 @@ class ChannelConfigBase(BaseModel):
     provider: ProviderEnum = Field(default=ProviderEnum.DISCORD)
     webhook_url: Optional[str] = Field(default=None)
     config: Dict[str, Any] = Field(default_factory=dict)
-    events: List[EventTypeEnum] = Field(default_factory=list)
+    events: List[ChannelEventTypeEnum] = Field(default_factory=list)
     is_active: bool = Field(default=True)
 
 
@@ -33,7 +33,7 @@ class ChannelConfigUpdate(BaseModel):
     provider: Optional[ProviderEnum] = None
     webhook_url: Optional[str] = None
     config: Optional[Dict[str, Any]] = None
-    events: Optional[List[EventTypeEnum]] = None
+    events: Optional[List[ChannelEventTypeEnum]] = None
     is_active: Optional[bool] = None
 
     @field_validator("webhook_url", mode="before")

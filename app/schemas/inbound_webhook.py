@@ -9,7 +9,7 @@ from app.database.models import WebhookProviderEnum
 
 class InboundWebhookCreate(BaseModel):
     provider: WebhookProviderEnum = Field(default=WebhookProviderEnum.GITHUB)
-
+    team_id: Optional[uuid.UUID] = None
 
 class InboundWebhookUpdate(BaseModel):
     is_active: Optional[bool] = None
@@ -18,6 +18,7 @@ class InboundWebhookUpdate(BaseModel):
 
 class InboundWebhookResponse(BaseModel):
     id: uuid.UUID
+    team_id: Optional[uuid.UUID] = None
     project_id: uuid.UUID
     provider: WebhookProviderEnum
     is_active: bool
