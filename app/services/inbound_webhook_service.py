@@ -302,6 +302,7 @@ class InboundWebhookService:
                 ],
                 "created_at": occurred_at,
             },
+            occurred_at=datetime.now(timezone.utc),
         )
 
         try:

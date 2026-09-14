@@ -60,6 +60,7 @@ class EventAuditLogService:
             recipient_ids=data.recipient_ids,
             source=data.source,
             payload=data.payload,
+            occurred_at=data.occurred_at,
         ).model_dump(mode="json")
 
         try:

@@ -19,6 +19,7 @@ class EventIngestRequest(BaseModel):
     recipient_ids: Optional[List[uuid.UUID]] = Field(default_factory=list)
     source: EventSourceEnum = Field(default=EventSourceEnum.CORE)
     payload: Dict[str, Any] = Field(default_factory=dict)
+    occurred_at: Optional[datetime] = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -40,6 +41,7 @@ class StreamEventPayload(BaseModel):
     recipient_ids: Optional[List[uuid.UUID]] = Field(default_factory=list)
     source: EventSourceEnum = EventSourceEnum.CORE
     payload: Dict[str, Any] = Field(default_factory=dict)
+    occurred_at: datetime
 
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
