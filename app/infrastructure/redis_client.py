@@ -2,7 +2,7 @@ import json
 from typing import Any, Dict, List, Optional
 
 import redis
-from redis.exceptions import ResponseError
+from redis.exceptions import ConnectionError, ResponseError, TimeoutError
 
 from app.config.logging import logger
 
@@ -117,6 +117,8 @@ class RedisService:
                         parsed[k] = v
                 results.append((msg_id, parsed))
             return results
+        except (ConnectionError, TimeoutError):
+            raise
         except Exception as err:
             logger.warning(f"XAUTOCLAIM failed for {stream_name}/{group_name}: {err}")
             return []
