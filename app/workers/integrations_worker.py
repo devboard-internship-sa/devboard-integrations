@@ -154,7 +154,11 @@ if __name__ == "__main__":
     import redis
 
     redis_pool = redis.ConnectionPool.from_url(
-        settings.REDIS_URL, decode_responses=True
+        settings.REDIS_URL,
+        decode_responses=True,
+        health_check_interval=30,
+        retry_on_timeout=True,
+        socket_connect_timeout=5.0,
     )
     redis_client = redis.Redis(connection_pool=redis_pool)
     redis_service = RedisService(redis_client=redis_client)
