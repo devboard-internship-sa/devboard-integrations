@@ -1,4 +1,6 @@
-from typing import Any, Dict, Optional
+import random
+import time
+from typing import Any, Dict
 
 import httpx
 
@@ -67,10 +69,14 @@ class NotificationDispatcher:
         return self._send_http(webhook_url=channel.webhook_url, payload=payload)
 
     def _send_http(
-        self, webhook_url: str, payload: Dict[str, str], max_retries: Optional[int] = 3
+        self,
+        webhook_url: str,
+        payload: Dict[str, str],
+        max_retries: int = 3,
+        base_delay: float = 1.0,
     ) -> bool:
         """
-        Delivers payload to webhook with jittered retries for timeouts, 5xx, and 429.
+        Delivers payload to webhook with jittered exponential retries for timeouts, 5xx, and 429.
         Non-retryable 4xx client errors abort immediately.
         """
         safe_url = sanitize_webhook_url(webhook_url)
@@ -91,23 +97,27 @@ class NotificationDispatcher:
                         logger.error(
                             f"Permanent client error ({code}) delivering webhook to {safe_url}: {err}"
                         )
-                    else:
-                        logger.warning(
-                            f"Transient error ({code}) delivering webhook to {safe_url}: {err}"
-                        )
-                    return False
+                        return False
+
+                    logger.warning(
+                        f"Attempt {attempt}/{max_retries}: Transient status ({code}) delivering webhook to {safe_url}: {err}"
+                    )
 
                 except (httpx.TimeoutException, httpx.NetworkError) as err:
                     logger.warning(
-                        f"Transient network/timeout error delivering webhook to {safe_url}: {err}"
+                        f"Attempt {attempt}/{max_retries}: Transient network/timeout error delivering webhook to {safe_url}: {err}"
                     )
-                    return False
 
                 except httpx.HTTPError as err:
                     logger.error(
-                        f"Unexpected HTTP error delivering webhook to {safe_url}: {err}"
+                        f"Attempt {attempt}/{max_retries}: Unexpected HTTP error delivering webhook to {safe_url}: {err}"
                     )
-                    return False
+
+                if attempt < max_retries:
+                    sleep_duration = base_delay * (2 ** (attempt - 1)) + random.uniform(
+                        0.1, 0.5
+                    )
+                    time.sleep(sleep_duration)
 
         logger.error(
             f"Webhook delivery failed permanently to {safe_url} after {max_retries} attempts."
