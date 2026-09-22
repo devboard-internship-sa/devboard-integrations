@@ -57,9 +57,10 @@ class InboundWebhookService:
         """Creates a webhook integration and generates a cryptographically secure secret token."""
         payload = InboundWebhookCreate.model_validate(raw_data)
 
-        existing = self.repository.get_filtered_webhooks(
+        existing = self.repository.get_active_webhook(
             project_id=project_id, provider=payload.provider
         )
+
         if existing:
             raise ValueError(
                 f"Webhook integration for provider '{payload.provider.value}' already exists for this project."

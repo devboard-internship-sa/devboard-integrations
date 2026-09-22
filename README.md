@@ -1,6 +1,6 @@
 # DevBoard Integrations & Webhooks Microservice
 
-A backend service built with **Flask**, **SQLAlchemy**, **Redis Streams**, and **PostgreSQL**, responsible for ingesting external webhooks (e.g., GitHub, GitLab), dispatching notifications (Slack, Discord, Email), and managing integration delivery logs for the DevBoard ecosystem.
+A backend service built with **Flask**, **SQLAlchemy**, **Redis Streams**, and **PostgreSQL**, responsible for ingesting external webhooks (e.g., GitHub, GitLab), dispatching notifications (Slack, Discord), and managing integration delivery logs for the DevBoard ecosystem.
 
 ## Requirements & Setup
 
