@@ -7,37 +7,31 @@ from pydantic import ValidationError
 from app.config.dependencies import get_service
 from app.config.internal import verify_internal_service_key
 from app.database.repositories.channel_repository import ChannelConfigRepository
+from app.schemas.channel import ChannelListQuery
 from app.services.channel_service import ChannelConfigService
-from app.utils.parse_bool_param import parse_bool_param
 
 channels_bp = Blueprint("channels", __name__, url_prefix="/api/projects")
 channels_bp.before_request(verify_internal_service_key)
 
 
-def _get_project_id_from_request() -> uuid.UUID:
-    """Helper to extract and validate project_id from query parameters."""
-    project_id = request.args.get("project_id")
-    if not project_id:
-        raise ValueError("Query param 'project_id' is required")
-    try:
-        return uuid.UUID(project_id)
-    except (ValueError, TypeError):
-        raise ValueError("Invalid project_id UUID format")
-
-
 @channels_bp.get("/<uuid:project_id>/channels")
 def list_channels(project_id: uuid.UUID):
-    """Lists notification channels for a project, optionally filtered by is_active."""
-    raw_is_active = request.args.get("is_active")
-
+    """Lists paginated notification channels for a project, optionally filtered by is_active."""
     try:
-        is_active = parse_bool_param(raw_is_active)
-    except ValueError as err:
-        return jsonify({"error": str(err)}), HTTPStatus.BAD_REQUEST
+        query = ChannelListQuery(
+            limit=request.args.get("limit", 20),
+            offset=request.args.get("offset", 0),
+            is_active=request.args.get("is_active"),
+        )
+    except ValidationError as err:
+        return json.loads(err.json()), HTTPStatus.UNPROCESSABLE_ENTITY
 
     service = get_service(ChannelConfigService, ChannelConfigRepository)
     response_data = service.list_channels_by_project(
-        project_id=project_id, is_active=is_active
+        project_id=project_id,
+        is_active=query.is_active,
+        limit=query.limit,
+        offset=query.offset,
     )
     return jsonify(response_data), HTTPStatus.OK
 

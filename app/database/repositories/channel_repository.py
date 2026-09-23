@@ -1,7 +1,7 @@
 import uuid
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.database.models import ChannelConfig
@@ -61,9 +61,11 @@ class ChannelConfigRepository:
         project_id: uuid.UUID | str,
         is_active: Optional[bool] = None,
         event_type: Optional[str] = None,
-    ) -> List[ChannelConfig]:
+        limit: int = 20,
+        offset: int = 0,
+    ) -> Tuple[List[ChannelConfig], int]:
         """
-        Lists channels configured for a project. If event_type is provided, matches
+        Lists paginated channels configured for a project. If event_type is provided, matches
         channels subscribed to that event or channels with no filter.
         """
         queryset = select(ChannelConfig).where(ChannelConfig.project_id == project_id)
@@ -79,5 +81,9 @@ class ChannelConfigRepository:
                 )
             )
 
-        channels = self.db.execute(queryset).scalars().all()
-        return list(channels)
+        total = self.db.execute(
+            select(func.count()).select_from(queryset.subquery())
+        ).scalar_one()
+
+        channels = self.db.execute(queryset.limit(limit).offset(offset)).scalars().all()
+        return list(channels), total

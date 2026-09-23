@@ -1,15 +1,17 @@
 import uuid
 from datetime import datetime
-from typing import Optional
+from typing import List, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.database.models import WebhookProviderEnum
+from app.schemas.base import PaginatedResponse
 
 
 class InboundWebhookCreate(BaseModel):
     provider: WebhookProviderEnum = Field(default=WebhookProviderEnum.GITHUB)
     team_id: Optional[uuid.UUID] = None
+
 
 class InboundWebhookUpdate(BaseModel):
     is_active: Optional[bool] = None
@@ -29,3 +31,7 @@ class InboundWebhookResponse(BaseModel):
     webhook_url: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class PaginatedInboundWebhookResponse(PaginatedResponse):
+    items: List[InboundWebhookResponse]

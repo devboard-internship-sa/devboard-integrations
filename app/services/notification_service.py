@@ -1,5 +1,5 @@
 import uuid
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
 from app.database.repositories.notification_repository import (
     NotificationRepository,
@@ -7,6 +7,7 @@ from app.database.repositories.notification_repository import (
 from app.schemas.notification import (
     MarkAllReadResponse,
     NotificationResponse,
+    PaginatedNotificationResponse,
     UnreadCountResponse,
 )
 
@@ -16,22 +17,31 @@ class NotificationService:
         self.repository = repository
 
     def list_user_notifications(
-        self, user_id: uuid.UUID, is_read: Optional[bool] = None
-    ) -> Optional[List[Dict[str, Any]]]:
-        """Retrieves notifications for the user; returns empty list if no notifications exist."""
-        notifications = self.repository.list_user_notifications(
-            user_id=user_id, is_read=is_read
+        self,
+        user_id: uuid.UUID,
+        is_read: Optional[bool] = None,
+        limit: int = 20,
+        offset: int = 0,
+    ) -> Dict[str, Any]:
+        """Retrieves paginated notifications for the user."""
+        notifications, total = self.repository.list_user_notifications(
+            user_id=user_id, is_read=is_read, limit=limit, offset=offset
         )
 
-        return [
+        items = [
             NotificationResponse.model_validate(n).model_dump(mode="json")
             for n in notifications
         ]
 
+        return PaginatedNotificationResponse(
+            items=items, total=total, limit=limit, offset=offset
+        ).model_dump(mode="json")
+
     def mark_notification_read(
         self, notification_id: uuid.UUID, user_id: uuid.UUID
     ) -> Optional[Dict[str, Any]]:
-        """Marks an individual notification as read. Returns None if not found or unauthorized."""
+        """Marks an individual notification as read. Returns None if not found or
+        unauthorized."""
         notification = self.repository.mark_read(
             notification_id=notification_id, user_id=user_id
         )

@@ -12,6 +12,7 @@ from app.schemas.event import (
     EventIngestRequest,
     EventIngestResponse,
     LogsResponse,
+    PaginatedLogsResponse,
     StreamEventPayload,
 )
 
@@ -102,20 +103,26 @@ class EventAuditLogService:
         self,
         project_id: Optional[str | uuid.UUID] = None,
         event_type: Optional[str] = None,
-    ) -> List[Dict[str, Any]]:
+        limit: int = 20,
+        offset: int = 0,
+    ) -> Dict[str, Any]:
         if isinstance(project_id, str):
             project_id = uuid.UUID(project_id.strip()) if project_id.strip() else None
 
         if isinstance(event_type, str):
             event_type = event_type.strip() or None
 
-        logs = self.repository.list_filtered_logs(
-            project_id=project_id, event_type=event_type
+        logs, total = self.repository.list_filtered_logs(
+            project_id=project_id, event_type=event_type, limit=limit, offset=offset
         )
 
-        return [
+        items = [
             LogsResponse.model_validate(log).model_dump(mode="json") for log in logs
         ]
+
+        return PaginatedLogsResponse(
+            items=items, total=total, limit=limit, offset=offset
+        ).model_dump(mode="json")
 
     def update_log_status(
         self,

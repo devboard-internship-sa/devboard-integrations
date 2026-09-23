@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.database.event_type_enum import ChannelEventTypeEnum
 from app.database.models import ProviderEnum
+from app.schemas.base import PaginatedResponse, PaginationQuery
 from app.utils.sanitize_webhook_url import sanitize_webhook_url
 from app.utils.validate_trusted_webhook_url import validate_trusted_webhook_url
 
@@ -64,3 +65,11 @@ class ChannelConfigResponse(ChannelConfigBase):
         if isinstance(v, dict):
             return {k: bool(val) for k, val in v.items()}
         return {}
+
+
+class PaginatedChannelResponse(PaginatedResponse):
+    items: List[ChannelConfigResponse]
+
+
+class ChannelListQuery(PaginationQuery):
+    is_active: Optional[bool] = None
