@@ -1,7 +1,7 @@
 import uuid
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
-from sqlalchemy import desc, select
+from sqlalchemy import desc, func, select
 from sqlalchemy.orm import Session
 
 from app.database.models import EventAuditLog, EventSourceEnum, EventStatusEnum
@@ -43,9 +43,13 @@ class EventAuditLogRepository:
         return result
 
     def list_filtered_logs(
-        self, project_id: Optional[uuid.UUID] = None, event_type: Optional[str] = None
-    ):
-        """Lists event logs filtered by project and/or event_type"""
+        self,
+        project_id: Optional[uuid.UUID] = None,
+        event_type: Optional[str] = None,
+        limit: int = 20,
+        offset: int = 0,
+    ) -> Tuple[List[EventAuditLog], int]:
+        """Lists paginated event logs filtered by project and/or event_type."""
         queryset = select(EventAuditLog).order_by(desc(EventAuditLog.created_at))
 
         if project_id is not None:
@@ -54,9 +58,12 @@ class EventAuditLogRepository:
         if event_type is not None:
             queryset = queryset.where(EventAuditLog.event_type == event_type)
 
-        results = self.db.execute(queryset)
+        total = self.db.execute(
+            select(func.count()).select_from(queryset.subquery())
+        ).scalar_one()
 
-        return list(results.scalars().all())
+        logs = self.db.execute(queryset.limit(limit).offset(offset)).scalars().all()
+        return list(logs), total
 
     def update_status(
         self,

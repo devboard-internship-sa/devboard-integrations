@@ -19,6 +19,7 @@ from app.schemas.inbound_webhook import (
     InboundWebhookCreate,
     InboundWebhookResponse,
     InboundWebhookUpdate,
+    PaginatedInboundWebhookResponse,
 )
 from app.schemas.inbound_webhook_event import (
     GitHubWebhookPayload,
@@ -97,16 +98,27 @@ class InboundWebhookService:
         )
         return response.model_dump(mode="json")
 
-    def list_project_webhooks(self, project_id: uuid.UUID) -> List[Dict[str, Any]]:
-        """List all webhooks for a project with masked secrets."""
-        webhooks = self.repository.get_filtered_webhooks(project_id=project_id)
-        result = []
+    def list_project_webhooks(
+        self,
+        project_id: uuid.UUID,
+        limit: int = 20,
+        offset: int = 0,
+    ) -> Dict[str, Any]:
+        """List paginated webhooks for a project with masked secrets."""
+        webhooks, total = self.repository.get_filtered_webhooks(
+            project_id=project_id, limit=limit, offset=offset
+        )
+
+        items = []
         for wh in webhooks:
             item = InboundWebhookResponse.model_validate(wh)
             item.secret_token = f"whsec_****{wh.secret_token[-4:]}"
             item.webhook_url = self._format_webhook_url(wh.provider.value, project_id)
-            result.append(item.model_dump(mode="json"))
-        return result
+            items.append(item.model_dump(mode="json"))
+
+        return PaginatedInboundWebhookResponse(
+            items=items, total=total, limit=limit, offset=offset
+        ).model_dump(mode="json")
 
     def delete_webhook(self, project_id: uuid.UUID, webhook_id: uuid.UUID) -> bool:
         """Delete a webhook config."""

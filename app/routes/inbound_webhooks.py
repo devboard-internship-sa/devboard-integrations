@@ -10,6 +10,7 @@ from app.config.internal import verify_internal_service_key
 from app.database.repositories.inbound_webhook_repository import (
     InboundWebhookRepository,
 )
+from app.schemas.base import PaginationQuery
 from app.services.inbound_webhook_service import InboundWebhookService
 
 inbound_config_bp = Blueprint(
@@ -38,10 +39,22 @@ def create_webhook(project_id: uuid.UUID):
 
 @inbound_config_bp.get("")
 def list_webhooks(project_id: uuid.UUID):
-    """List all inbound webhook configurations for a project."""
+    """List paginated inbound webhook configurations for a project."""
+    try:
+        query = PaginationQuery(
+            limit=request.args.get("limit", 20),
+            offset=request.args.get("offset", 0),
+        )
+    except ValidationError as err:
+        return json.loads(err.json()), HTTPStatus.UNPROCESSABLE_ENTITY
+
     try:
         service = get_service(InboundWebhookService, InboundWebhookRepository)
-        response_data = service.list_project_webhooks(project_id=project_id)
+        response_data = service.list_project_webhooks(
+            project_id=project_id,
+            limit=query.limit,
+            offset=query.offset,
+        )
         return jsonify(response_data), HTTPStatus.OK
     except ValidationError as err:
         return json.loads(err.json()), HTTPStatus.UNPROCESSABLE_ENTITY

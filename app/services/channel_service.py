@@ -9,6 +9,7 @@ from app.schemas.channel import (
     ChannelConfigCreate,
     ChannelConfigResponse,
     ChannelConfigUpdate,
+    PaginatedChannelResponse,
 )
 
 
@@ -17,17 +18,25 @@ class ChannelConfigService:
         self.repository = repository
 
     def list_channels_by_project(
-        self, project_id: str, is_active: Optional[bool] = None
-    ) -> List[Dict[str, Any]]:
-        """Fetches records (optionally filtered by active status) and returns serialized list."""
-        channels = self.repository.list_by_project(
-            project_id=project_id, is_active=is_active
+        self,
+        project_id: str,
+        is_active: Optional[bool] = None,
+        limit: int = 20,
+        offset: int = 0,
+    ) -> Dict[str, Any]:
+        """Fetches paginated channels (optionally filtered by active status) and returns serialized response."""
+        channels, total = self.repository.list_by_project(
+            project_id=project_id, is_active=is_active, limit=limit, offset=offset
         )
 
-        return [
+        items = [
             ChannelConfigResponse.model_validate(c).model_dump(mode="json")
             for c in channels
         ]
+
+        return PaginatedChannelResponse(
+            items=items, total=total, limit=limit, offset=offset
+        ).model_dump(mode="json")
 
     def get_channel(self, channel_id: uuid.UUID) -> Optional[ChannelConfig]:
         return self.repository.get_by_id(channel_id=channel_id)

@@ -6,6 +6,7 @@ from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
 from app.database.event_type_enum import EventTypeEnum
 from app.database.models import EventSourceEnum, EventStatusEnum
+from app.schemas.base import PaginatedResponse, PaginationQuery
 
 
 class EventIngestRequest(BaseModel):
@@ -50,3 +51,12 @@ class LogsResponse(StreamEventPayload):
     status: str
     error_message: Optional[str] = None
     created_at: datetime
+
+
+class LogListQuery(PaginationQuery):
+    project_id: Optional[uuid.UUID] = None
+    event_type: Optional[str] = None
+
+
+class PaginatedLogsResponse(PaginatedResponse):
+    items: List[LogsResponse]

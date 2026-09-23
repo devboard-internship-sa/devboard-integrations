@@ -8,8 +8,8 @@ from pydantic import ValidationError
 from app.config.dependencies import get_service
 from app.config.internal import verify_internal_service_key
 from app.database.repositories.notification_repository import NotificationRepository
+from app.schemas.notification import NotificationListQuery
 from app.services.notification_service import NotificationService
-from app.utils.parse_bool_param import parse_bool_param
 
 notifications_bp = Blueprint("notifications", __name__, url_prefix="/api/users")
 notifications_bp.before_request(verify_internal_service_key)
@@ -17,20 +17,24 @@ notifications_bp.before_request(verify_internal_service_key)
 
 @notifications_bp.get("/<uuid:user_id>/notifications")
 def get_user_notifications(user_id: uuid.UUID):
-    """Retrieve user notifications with optional is_read filtering."""
-    raw_is_read = request.args.get("is_read")
-
+    """Retrieve paginated user notifications with optional is_read filtering."""
     try:
-        is_read = parse_bool_param(raw_is_read)
-    except ValueError as err:
-        return jsonify({"error": str(err)}), HTTPStatus.BAD_REQUEST
+        query = NotificationListQuery(
+            limit=request.args.get("limit", 20),
+            offset=request.args.get("offset", 0),
+            is_read=request.args.get("is_read"),
+        )
+    except ValidationError as err:
+        return json.loads(err.json()), HTTPStatus.UNPROCESSABLE_ENTITY
 
     try:
         service = get_service(NotificationService, NotificationRepository)
         response_data = service.list_user_notifications(
-            user_id=user_id, is_read=is_read
+            user_id=user_id,
+            is_read=query.is_read,
+            limit=query.limit,
+            offset=query.offset,
         )
-
         return jsonify(response_data), HTTPStatus.OK
 
     except ValidationError as err:

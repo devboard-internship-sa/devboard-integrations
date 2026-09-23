@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
@@ -80,15 +80,25 @@ class NotificationRepository:
         self,
         user_id: uuid.UUID,
         is_read: Optional[bool] = None,
-    ) -> List[Notification]:
-        """Retrieve user notifications with optional is_read filtering"""
+        limit: int = 20,
+        offset: int = 0,
+    ) -> Tuple[List[Notification], int]:
+        """Retrieve paginated user notifications with optional is_read filtering."""
         query = select(Notification).where(Notification.user_id == user_id)
 
         if is_read is not None:
             query = query.where(Notification.is_read == is_read)
 
         query = query.order_by(Notification.created_at.desc())
-        return list(self.db.execute(query).scalars().all())
+
+        total = self.db.execute(
+            select(func.count()).select_from(query.subquery())
+        ).scalar_one()
+
+        notifications = (
+            self.db.execute(query.limit(limit).offset(offset)).scalars().all()
+        )
+        return list(notifications), total
 
     def delete(self, notification_id: uuid.UUID, user_id: uuid.UUID) -> bool:
         """Delete a notification"""

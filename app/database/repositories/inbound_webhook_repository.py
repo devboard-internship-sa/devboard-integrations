@@ -1,8 +1,8 @@
 import uuid
 from datetime import datetime, timezone
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.database.models import InboundWebhook, WebhookProviderEnum
@@ -23,8 +23,10 @@ class InboundWebhookRepository:
         team_id: Optional[uuid.UUID] = None,
         provider: Optional[WebhookProviderEnum] = None,
         is_active: Optional[bool] = None,
-    ) -> List[InboundWebhook]:
-        """Fetch webhooks configurations for a specific project with optional filtering."""
+        limit: int = 20,
+        offset: int = 0,
+    ) -> Tuple[List[InboundWebhook], int]:
+        """Fetch paginated webhook configurations with optional filtering."""
         query = select(InboundWebhook)
         if project_id is not None:
             query = query.where(InboundWebhook.project_id == project_id)
@@ -34,7 +36,13 @@ class InboundWebhookRepository:
             query = query.where(InboundWebhook.provider == provider)
         if is_active is not None:
             query = query.where(InboundWebhook.is_active.is_(is_active))
-        return list(self.db.execute(query).scalars().all())
+
+        total = self.db.execute(
+            select(func.count()).select_from(query.subquery())
+        ).scalar_one()
+
+        webhooks = self.db.execute(query.limit(limit).offset(offset)).scalars().all()
+        return list(webhooks), total
 
     def get_active_webhook(
         self, project_id: uuid.UUID, provider: WebhookProviderEnum

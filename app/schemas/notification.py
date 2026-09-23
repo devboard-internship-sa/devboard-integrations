@@ -1,8 +1,10 @@
 import uuid
 from datetime import datetime
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from app.schemas.base import PaginatedResponse, PaginationQuery
 
 
 class NotificationResponse(BaseModel):
@@ -25,3 +27,11 @@ class UnreadCountResponse(BaseModel):
 
 class MarkAllReadResponse(BaseModel):
     updated_count: int
+
+
+class NotificationListQuery(PaginationQuery):
+    is_read: Optional[bool] = None
+
+
+class PaginatedNotificationResponse(PaginatedResponse):
+    items: List[NotificationResponse]
