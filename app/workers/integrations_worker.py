@@ -87,7 +87,7 @@ class EventWorker(BaseRedisStreamWorker):
 
                 # Dispatch to channels & update status
                 channel_repo = ChannelConfigRepository(db=db)
-                target_channels = channel_repo.list_by_project(
+                target_channels, _ = channel_repo.list_by_project(
                     project_id=project_id,
                     is_active=True,
                     event_type=event_type,
